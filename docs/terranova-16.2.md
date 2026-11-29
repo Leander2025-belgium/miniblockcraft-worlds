@@ -70,4 +70,4 @@ is, hoe het getest is en wat er nog openstaat. Schermafdrukken: [`docs/terranova
 - `node tests/run-all.mjs` met de nieuwe controle `tools/check-162.mjs`: unieke namen, sporen per lijn, het spoor op
   het bord en in de planner, bewoners met een winkel en de Galleria-schil.
 - `tests/browser/terranova162.cjs` (en `MOBILE=1`): de metingen hierboven.
-- Regressie Megatower: zie de uitslag in het eindverslag van deze ronde.
+- Regressie Megatower (QUICK=1, SwiftShader): `run-all` en 15 browsertests geslaagd: megarevolutie, reizigers-auto, bewoners, reizen, centraal, planner16, planner-overal, ovkaart, routebegeleiding, torenbezoekers, megatower, wijken, graphics, compat16, crashherstel. `megatower` liep de eerste keer na 25 minuten in de time-out van het testscript, terwijl de testserver op hetzelfde moment stopte (limiet van 2 uur); opnieuw gedraaid met een ruimere limiet geslaagd in 33 minuten, zonder fouten. Of die test ook vroeger zo lang duurde, is niet gemeten.
