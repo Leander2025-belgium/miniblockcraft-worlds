@@ -164,9 +164,10 @@ Alles in een browser zonder grafische kaart (headless Chromium + SwiftShader), b
 | `graphics`, `wijken`, `megatower` (liften, verdiepingen 0–249 en B1–B25, opslaan en herladen) | geslaagd (megatower 2.081 s) |
 | `ovkaart` | in de batch een time-out van 30 s bij het openen van de kaart; apart opnieuw gedraaid geslaagd (10 echte voertuigen, 301 volgens dienstregeling) |
 
-Niet opnieuw gedraaid in deze ronde: de 31 browsertests van de andere werelden (Greenisland, Alpen, België, …).
-De gedeelde code die veranderde: `game.js` (opstappen, shader, botsingen), `lod.js` en `traffic.js` (treinlijnen alleen
-in Megatower City). In 16.2 slaagden die 31 tests nog. Een duurtest is niet gedaan.
+Andere werelden (omdat `game.js` met het opstappen en de shader voor alle werelden geldt): 29 browsertests, allemaal
+geslaagd — belgie, carriere16, de 12 Greenisland-tests, kaart-laptop, materieel, metroremise, nooduitgang, ov-ronde2,
+reizigers, remise, stoomrook, terugvliegen, trein-doorlopen, trein-instappen-telefoon, treinmodellen, treinsim,
+wereldbouwer en wissels (opslaan-herladen en savegame staan hierboven). Een duurtest is niet gedaan.
 
 ## 7. Metingen
 
