@@ -1,5 +1,20 @@
 # Changelog
 
+## TERRANOVA 16.2 (ontwikkelversie) · 2026-11-29a — branch `terranova-16.2`
+
+Open punten uit 16.1. Details en grenzen: [`docs/terranova-16.2.md`](docs/terranova-16.2.md).
+
+### Nieuw
+- 🚆 Twee treinlijnen door Grand Central: Intercity (sporen 1–6 / 12–17) en Sprinter (7–11 / 18–22), met een vast
+  spoor per vertrek op het bord, de OV-kaart en in de planner.
+- 🚦 Uitrijsein op elk perronspoor (22 trein, 10 tram, 6 metro): groen pas als de wisselstraat vrij is.
+- 🛍 Alle 596 winkels hebben een unieke, vaste naam; bewoners gaan winkelen en eten in de winkels met een naam.
+- 🏬 De Galleria van ver als schil; de verdiepingen worden pas opgebouwd als je in de buurt komt.
+
+### Opgelost
+- Winkelnamen hingen af van de laadvolgorde van de tegels.
+- Telefoon rechtop: plaatsnaam en laadmelding vielen over de knoppenrij.
+
 ## TERRANOVA 16.1 (ontwikkelversie) · 2026-11-27a — branch `terranova-16.1`
 
 Megatower City: Ultimate Metropolis Revolution. Details, metingen en grenzen: [`docs/terranova-megatower-revolution.md`](docs/terranova-megatower-revolution.md).

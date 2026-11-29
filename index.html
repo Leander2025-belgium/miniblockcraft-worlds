@@ -341,6 +341,14 @@
   /* rechtop: werkbalk boven de knoppen, minder vakjes zichtbaar */
   @media (orientation: portrait) {
     .is-touch #hud-tl { max-width: calc(100vw - 230px - var(--sr)); }
+  }
+  /* 16.2: smalle telefoon rechtop: de knoppenrij bovenaan neemt bijna de hele breedte; plaatsnaam, minikaart en
+     meldingen eronder (anders vallen ze over de knoppen) */
+  @media (orientation: portrait) and (max-width: 560px) {
+    .is-touch #hud-tl { top: calc(64px + var(--st)); max-width: calc(100vw - 24px - var(--sl) - var(--sr)); }
+    .is-touch #minimap { top: calc(122px + var(--st)); }
+    .is-touch #loading, .is-touch #loading.minor { top: calc(122px + var(--st)); left: auto; right: calc(12px + var(--sr)); transform: none; max-width: calc(100vw - 130px); }
+    .is-touch #toast { top: calc(156px + var(--st)); }
     .is-touch #hotbar-wrap { bottom: calc(160px + var(--sb)); }
     .is-touch #t-move { width: 50%; }
     .is-touch #t-look { width: 50%; }
@@ -618,7 +626,7 @@
       <kbd>E</kbd><span>alle blokken</span>
       <kbd>Esc</kbd><span>pauze & opslaan</span>
     </div>
-    <p class="help tn-version" id="app-version">TERRANOVA 16.1 (ontwikkelversie) · versie 2026-11-27a <span class="muted">(vroeger Blokstad)</span></p>
+    <p class="help tn-version" id="app-version">TERRANOVA 16.2 (ontwikkelversie) · versie 2026-11-29a <span class="muted">(vroeger Blokstad)</span></p>
     <p class="help">Alles wordt op dit toestel bewaard. Met “Bestand” sla je een stuk op als TERRANOVA-bestand (<code>.blokstad</code>, het bestandsformaat van Blokstad) om te delen of te back-uppen. Oude <code>.blokstad</code>- en <code>.blokstad-bouw</code>-bestanden blijven werken.</p>
   </aside>
 </div>
@@ -1018,6 +1026,6 @@
       <div id="gi-results" class="tp-list" style="margin-top:6px"></div>
     </div>
   </div>
-<script type="module" src="./js/app.js?v=2026-11-27a"></script>
+<script type="module" src="./js/app.js?v=2026-11-29a"></script>
 </body>
 </html>

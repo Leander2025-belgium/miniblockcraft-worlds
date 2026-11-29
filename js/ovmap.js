@@ -75,7 +75,7 @@ export function openOvMap(game) {
       return;
     }
     const deps = departures(s.stop, hourNow(), 6, { x: s.x, z: s.z });
-    info.innerHTML = `<b>${esc(s.stop)}</b><br>` + (deps.length ? `<table class="small">${deps.map(d => `<tr><td>${d.hhmm}</td><td><b style="color:${d.color}">${esc(d.line)}</b></td><td>→ ${esc(d.dir)}</td><td>${d.perron ? 'perron ' + d.perron : ''}</td></tr>`).join('')}</table>` : '<span class="small muted">Geen vertrekken meer vandaag.</span>') +
+    info.innerHTML = `<b>${esc(s.stop)}</b><br>` + (deps.length ? `<table class="small">${deps.map(d => `<tr><td>${d.hhmm}</td><td><b style="color:${d.color}">${esc(d.line)}</b></td><td>→ ${esc(d.dir)}</td><td>${d.perron ? (d.mode === 'trein' ? 'spoor ' : 'perron ') + d.perron : ''}</td></tr>`).join('')}</table>` : '<span class="small muted">Geen vertrekken meer vandaag.</span>') +
       `<div class="row" style="margin-top:4px"><button class="btn" id="ovmap-go">🧭 Reisplanner naar hier</button></div>`;
     document.getElementById('ovmap-go')?.addEventListener('click', () => {
       const st = STOPS.find(q => q.name === s.stop) || LINES.flatMap(L => L.stops).find(q => q.name === s.stop && Math.hypot(q.x - s.x, q.z - s.z) < 1);
