@@ -170,7 +170,55 @@ in Megatower City). In 16.2 slaagden die 31 tests nog. Een duurtest is niet geda
 
 ## 7. Metingen
 
-METINGEN_HIER
+**Machine:** headless Chromium met SwiftShader (rekent zonder grafische kaart), venster 960 × 540, profiel Normaal
+(`tests/browser/bench.cjs`, 8 s per meetpunt, vaste camera, uur en weer). Dit zijn géén cijfers voor een echte GPU of
+telefoon. Een iPhone-meting is in deze ronde niet gedaan.
+
+**Volledige reeks: main (16.2) vóór de wijzigingen, en de branch erna.** Dezelfde 13 meetpunten, schermafdrukken bij
+elk meetpunt (lokaal bewaard, niet in de repository).
+
+| Meetpunt | FPS 16.2 → 17.0 | p95-frametijd (ms) | tekenopdrachten | driehoeken (×1000) | JS-geheugen (MB) | omgeving klaar (s) |
+|---|---|---|---|---|---|---|
+| r16-plaza | 1 → 0.9 | 1843 → 1232 | 786 → 641 | 1254 → 977 | 306 → 477 | 124 → 127 |
+| r16-galleria | 0.5 → 0.5 | 2784 → 4387 | 1176 → 807 | 1457 → 1023 | 425 → 590 | 125 → 125 |
+| r16-boulevard | 0.5 → 0.2 | 3054 → 9059 | 1146 → 975 | 1865 → 1338 | 459 → 599 | 126 → 124 |
+| r16-stationshal | 0.6 → 0.3 | 4738 → 3428 | 692 → 787 | 1420 → 1540 | 468 → 700 | 133 → 127 |
+| r16-perron1 | 0.3 → 0.2 | 7681 → 4319 | 1385 → 1256 | 1874 → 1796 | 451 → 737 | 127 → 123 |
+| r16-tram | 0.9 → 0.2 | 1989 → 5316 | 250 → 274 | 896 → 898 | 491 → 769 | 123 → 122 |
+| r16-metro | 0.8 → 0.5 | 1774 → 4830 | 256 → 349 | 752 → 755 | 555 → 747 | 125 → 124 |
+| r16-hyperloop | 0.4 → 0.2 | 3688 → 9201 | 1947 → 1508 | 2498 → 2073 | 524 → 882 | 125 → 124 |
+| r16-top | 2.7 → 0.7 | 656 → 1832 | 279 → 261 | 564 → 494 | 549 → 695 | 123 → 122 |
+| r16-panorama | 1.9 → 0.7 | 1037 → 1928 | 280 → 388 | 560 → 561 | 659 → 781 | 123 → 122 |
+| r16-toren-nacht | 2.4 → 0.4 | 800 → 3885 | 268 → 369 | 471 → 484 | 719 → 810 | 123 → 122 |
+| munkbay | 0.4 → 0.4 | 4066 → 4261 | 631 → 593 | 2912 → 2629 | 183 → 179 | 125 → 126 |
+| alpen-hbf | 0.5 → 0.5 | 2196 → 3110 | 688 → 934 | 1125 → 1426 | 96 → 106 | 136 → 127 |
+
+**Hoe betrouwbaar zijn deze cijfers?** Niet erg. Ik heb drie meetpunten opnieuw gemeten, direct na elkaar en met
+dezelfde machine:
+
+| Meetpunt | main, eerste reeks | main, opnieuw | 17.0, volledige reeks | 17.0, opnieuw | 17.0 met Normaal zonder nieuwe belichting |
+|---|---|---|---|---|---|
+| r16-tram | 0,9 | 1,3 | 0,2 | 1,3 | 1,1 |
+| r16-top | 2,7 | 0,9 | 0,7 | 2,7 | 0,8 |
+| r16-toren-nacht | 2,4 | 0,7 | 0,4 | 1,8 | 0,7 |
+
+Dezelfde code verschilt tussen twee runs tot een factor 3 (laadtoestand, volgorde en geheugen van de vorige
+meetpunten). **Conclusie:** met deze metingen is er geen achteruitgang aangetoond, maar ook geen winst. Over de echte
+prestaties (GPU, telefoon) zeggen ze niets. De extra kosten zijn per profiel wel te benoemen:
+- Normaal: een duurdere pixelshader (GGX en omgeving) voor glanzende en reflecterende materialen;
+- Scherp en hoger: ook reliëf in de normaal en 16 schaduwmonsters in plaats van 9;
+- Ultra en Cinematic: een volledige nabewerking (AO met 12 monsters, bij Cinematic ook vier vervagingsrondes op 1/4
+  resolutie).
+
+Batterijbesparing en Laag gebruiken niets van dit alles. Meten op een echte GPU en een telefoon is de eerstvolgende stap
+(fase 16).
+
+**Geheugen:** in de volledige reeks lag het JS-geheugen van 17.0 hoger (bijvoorbeeld 524 → 882 MB bij de
+hyperloopterminal). Opnieuw gemeten lag het lager dan main (r16-tram 359 tegenover 531 MB). Ook hier geeft de
+volgorde de doorslag; een geheugenlek is niet aangetoond, maar ook niet uitgesloten met een duurtest.
+
+**Laadtijd:** de kolom 'omgeving klaar' is bijna overal ± 120 s: op beide versies is de volledige omgeving binnen de
+wachtgrens van de meting (120 s) niet helemaal opgebouwd. Een verschil in laadtijd is daaruit niet af te lezen.
 
 ## 8. Bekende problemen
 
