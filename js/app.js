@@ -440,8 +440,8 @@ async function playMap(id, at) {
       const M = await import('./migrate161.js'); list.textContent = 'Zoeken…';
       const rows = await M.scan('megatower', (i, n) => { list.textContent = `Zoeken… ${i}/${n}`; });
       if (!rows.length) { list.textContent = 'Je hebt in Megatower City nog niets gebouwd: er is niets te doen.'; return; }
-      list.innerHTML = rows.map(r => `<div>Stuk ${r.tx},${r.tz} · ${r.v >= 7 ? 'al nieuw' : r.veranderd ? 'oude versie (stad hier vernieuwd)' : 'oude versie (stad hier niet veranderd)'}
-        ${r.v < 7 && r.veranderd ? `<button data-mig="${r.tx},${r.tz}">Vernieuwen</button>` : ''}${r.backup ? ` <button data-res="${r.tx},${r.tz}">Back-up terugzetten</button>` : ''}</div>`).join('');
+      list.innerHTML = rows.map(r => `<div>Stuk ${r.tx},${r.tz} · ${r.v >= M.CURRENT ? 'al nieuw' : r.veranderd ? `versie ${r.v} (stad hier vernieuwd)` : `versie ${r.v} (stad hier niet veranderd)`}
+        ${r.v < M.CURRENT && r.veranderd ? `<button data-mig="${r.tx},${r.tz}">Vernieuwen</button>` : ''}${r.backup ? ` <button data-res="${r.tx},${r.tz}">Back-up terugzetten</button>` : ''}</div>`).join('');
       list.querySelectorAll('[data-mig],[data-res]').forEach(el => el.addEventListener('click', async () => {
         const [tx, tz] = (el.dataset.mig || el.dataset.res).split(',').map(Number);
         const r = el.dataset.mig ? await M.migrate('megatower', tx, tz) : await M.restore('megatower', tx, tz);

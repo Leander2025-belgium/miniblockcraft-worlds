@@ -7,12 +7,19 @@
 //   3. die wijzigingen (ook weggehaalde blokken) worden op de nieuwe stad gezet; de rest komt uit de nieuwe stad
 //   4. het stuk krijgt basisversie 7; 'terugzetten' haalt de back-up terug
 // Alles per stuk en alleen op vraag van de speler (pauzemenu → Wereld).
-import { generateTile as gen7, META } from './megacity.js';
+// TERRANOVA 17.0: generatorversie 8 (nieuwe stationshal Grand Central). Een stuk dat op versie 7 steunt, gebruikt de
+// bevroren generator js/legacy/megacity-v7.js als 'oude stad'; een stuk op versie 6 nog steeds js/legacy/megacity-v6.js.
+import { generateTile as genNew, META } from './megacity.js';
 import { generateTile as gen6 } from './legacy/megacity-v6.js';
+import { generateTile as gen7 } from './legacy/megacity-v7.js';
+const OLD = { 6: gen6, 7: gen7 };
+const oldGen = (v) => OLD[v] || gen6;
+export const CURRENT = META.version;
 import * as store from './storage.js';
 
 const T = 128;
-export const BACKUP = '@v6';
+export const BACKUP = '@v6'; // back-up van een stuk op versie 6; voor versie 7: '@v7' (backupKey)
+export const backupKey = (k, v) => k + '@v' + (v ?? 6);
 // samenvoegen (zonder opslag; ook voor tests): mine = { vox, H, y0 } van het bewerkte stuk
 export function mergeTile(mine, old, neu) {
   const y0 = Math.min(mine.y0, neu.y0), top = Math.max(mine.y0 + mine.H, neu.y0 + neu.H), H = Math.ceil((top - y0) / 8) * 8;
@@ -31,9 +38,9 @@ export async function scan(mapId = 'megatower', onProgress) {
   const out = [];
   for (const r of rows) {
     const [tx, tz] = r.key.match(/-edit-(\d+)-(\d+)$/).slice(1).map(Number), v = r.value.v ?? 6;
-    const hasBackup = await store.cacheHas(r.key + BACKUP).catch(() => false);
+    const hasBackup = await store.cacheHas(backupKey(r.key, v)).catch(() => false);
     if (v >= META.version) { out.push({ key: r.key, tx, tz, v, veranderd: false, backup: hasBackup }); continue; }
-    const a = gen6(tx, tz), b = gen7(tx, tz);
+    const a = oldGen(v)(tx, tz), b = genNew(tx, tz);
     let diff = a.H !== b.H || a.y0 !== b.y0;
     if (!diff) for (let i = 0; i < a.vox.length; i += 7) if (a.vox[i] !== b.vox[i]) { diff = true; break; }
     out.push({ key: r.key, tx, tz, v, veranderd: diff, backup: hasBackup });
@@ -46,14 +53,15 @@ export async function migrate(mapId, tx, tz) {
   const k = key(mapId, tx, tz), ed = await store.cacheGet(k);
   if (!ed || !ed.rle) return { ok: false, waarom: 'geen bewerkt stuk' };
   if ((ed.v ?? 6) >= META.version) return { ok: false, waarom: 'al vernieuwd' };
-  const mine = { vox: store.rleDecode(ed.rle, T * T * ed.H), H: ed.H, y0: ed.y0 || 0 };
-  if (!(await store.cacheHas(k + BACKUP).catch(() => false))) await store.cachePut(k + BACKUP, ed);   // back-up eerst
-  const m = mergeTile(mine, gen6(tx, tz), gen7(tx, tz)), rle = store.rleEncode(m.vox);
+  const mine = { vox: store.rleDecode(ed.rle, T * T * ed.H), H: ed.H, y0: ed.y0 || 0 }, v = ed.v ?? 6, bk = backupKey(k, v);
+  if (!(await store.cacheHas(bk).catch(() => false))) await store.cachePut(bk, ed);   // back-up eerst
+  const m = mergeTile(mine, oldGen(v)(tx, tz), genNew(tx, tz)), rle = store.rleEncode(m.vox);
   await store.cachePut(k, { rle, H: m.H, y0: m.y0, edge: m.edge, crc: store.fnv(rle), saved: Date.now(), v: META.version, gemigreerd: { van: ed.v ?? 6, eigenBlokken: m.changed } });
   return { ok: true, eigenBlokken: m.changed };
 }
 export async function restore(mapId, tx, tz) {
-  const k = key(mapId, tx, tz), bk = await store.cacheGet(k + BACKUP);
+  const k = key(mapId, tx, tz), cur = await store.cacheGet(k), from = cur && cur.gemigreerd ? cur.gemigreerd.van : 6;
+  const bk = (await store.cacheGet(backupKey(k, from))) || (await store.cacheGet(k + BACKUP));
   if (!bk) return { ok: false, waarom: 'geen back-up' };
   await store.cachePut(k, bk);
   return { ok: true };

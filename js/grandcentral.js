@@ -151,14 +151,14 @@ function gallery(x, o, d, row, col) {
       return y;
     }
     if ((d === edge + 1 || d === edge + 2) && s === 6) { for (let yy = F + 1; yy < Y; yy++) col[yy] = B.CONCRETE; col[Y] = B.MARBLE; return Y; }
-    if (d === edge + 3 && s >= -1 && s <= 6) { const top = s === 6 ? Y : F + 1 + Math.max(0, s); col[top + 1] = B.GLASS; return top + 1; } // balustrade
+    if (d === edge + 3 && s >= -1 && s <= 6) { const top = s === 6 ? Y : F + 1 + Math.max(0, s); for (let yy = F + 1; yy <= top; yy++) col[yy] = B.CONCRETE; col[top + 1] = B.GLASS; return top + 1; } // zijwang met glazen balustrade
   }
   if (o === GAL.lift && d === edge + 1) {
     col[F] = B.ELEVATOR; col[Y] = B.ELEVATOR; for (let y = F + 1; y < Y; y++) col[y] = 0; for (let y = Y + 1; y <= Y + 4; y++) col[y] = 0;
     return Y + 4;
   }
   if ((o === GAL.lift - 1 || o === GAL.lift + 1) && (d === edge + 1 || d === edge + 2)) { for (let y = F + 1; y <= Y + 4; y++) col[y] = B.GLASS; return Y + 4; } // glazen schacht
-  if (o === GAL.lift && d === edge + 2) { for (let y = F + 4; y <= Y + 4; y++) col[y] = B.GLASS; return Y + 4; }
+  if (o === GAL.lift && d === edge + 2) { for (let y = F + 1; y <= Y + 4; y++) col[y] = B.GLASS; return Y + 4; } // instappen aan de wandkant (onder de galerij en op de galerij)
   return 0;
 }
 function hallShop(x, o, l) { // blok van een winkel in de hal (of -1 als hier geen winkel is)
