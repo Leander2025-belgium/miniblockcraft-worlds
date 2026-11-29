@@ -1242,7 +1242,8 @@ export class Game {
     let off = 0;
     if (p.onGround && !p.fly && !this.drive && !this.ride) { const g = this.smoothGround(p.pos.x, p.pos.z, p.pos.y); if (g != null) off = Math.max(-0.6, Math.min(0.6, g - p.pos.y)); }
     this.visOff = (this.visOff || 0) + (off - (this.visOff || 0)) * 0.35;
-    this.eye.set(p.pos.x, p.pos.y + 1.62 + this.visOff - (p.seated && this.aboard ? 0.6 : 0), p.pos.z);
+    this.eye.set(p.pos.x, p.pos.y + 1.62 + this.visOff - (p.seated && this.aboard ? 0.6 : 0) - (this.mega && this.mega.hyper && this.mega.hyper.seated ? 0.5 : 0), p.pos.z);
+    if (this.mega && this.mega.hyper && this.mega.hyper.placeCamera(cam)) return; // hyperloop: raam-, binnen- en buitencamera
     const mode = this.drive ? this.drive.camMode() : (this.ride ? 'first' : this.settings.cam || 'first');
     if (this.drive && this.drive.placeCamera(cam, mode)) return;
     if (mode === 'first') { cam.position.copy(this.eye); cam.rotation.set(p.pitch, p.yaw, 0); return; }
@@ -1298,6 +1299,7 @@ export class Game {
   cycleCamera() {
     const order = ['first', 'third', 'front'];
     if (this.drive) { this.drive.cycleCam(); return; }
+    if (this.mega && this.mega.hyper && (this.mega.hyper.riding() || this.mega.hyper.seated)) { this.mega.hyper.cycleCam(); return; }
     this.settings.cam = order[(order.indexOf(this.settings.cam || 'first') + 1) % 3];
     saveSettings(this.settings);
     const sel = document.getElementById('set-cam'); if (sel) sel.value = this.settings.cam;
@@ -1631,6 +1633,7 @@ export class Game {
     const y0 = Math.floor(py), y1 = Math.floor(py + h - 1e-6);
     const z0 = Math.floor(pz - r), z1 = Math.floor(pz + r - 1e-6);
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (this.solid(x, y, z)) return true;
+    if (this.mega && this.mega.hyper && this.mega.hyper.hits(px, py, pz)) return true; // wanden en stoelen van de hyperloopcapsule
     return false;
   }
   moveAxis(axis, d) {
@@ -1717,7 +1720,7 @@ export class Game {
     if (this.drive) { this.drive.update(dt); this.updateHud(); return; }
     // in een lift van de Megatower: meerijden; op een stoel of in bed: blijven tot je beweegt
     if (this.mega && this.mega.updateRide()) { if (this.tiled) this.updateTiles(); this.updateHud(); return; }
-    if (this.mega && this.mega.hyper && this.mega.hyper.riding()) { if (this.tiled) this.updateTiles(); this.updateTarget?.(); this.updateHud(); return; } // in de hyperloopcapsule: meerijden
+    if (this.mega && this.mega.hyper && this.mega.hyper.controls()) { if (this.tiled) this.updateTiles(); this.updateTarget?.(); this.updateHud(); return; } // in de hyperloopcapsule: meerijden
     if (this.seat && updateSeat(this)) { this.updateTarget(); this.updateHud(); return; }
     // voertuig in de buurt? (instappen)
     if (this.traffic && !this.aboardStep && (this.nearT = (this.nearT || 0) + dt) > 0.4) {
@@ -1800,7 +1803,12 @@ export class Game {
     if (blockedH && p.onGround && !p.onLadder && (len > 0.3 || p.escalator)) {
       // automatisch één blok opstappen (trappen van blokken lopen vanzelf)
       const ahead = this.world.solidAt(Math.floor(p.pos.x + Math.sin(p.yaw) * -0.6), Math.floor(p.pos.y + 1.5), Math.floor(p.pos.z + Math.cos(p.yaw) * -0.6));
-      if (!ahead) p.vel.y = 7.2;
+      // TERRANOVA 17.0: echt één blok opstappen (het oude sprongetje van 7,2 m/s haalde maar ± 0,8 m: volle treden lukten niet
+      // zonder zelf te springen). De camera volgt vloeiend via visOff; lukt opstappen niet (plafond), dan het sprongetje.
+      const y0 = p.pos.y, up1 = Math.floor(y0 + 0.05) + 1.001;
+      let stepped = false;
+      if (!ahead && up1 - y0 <= 1.06 && up1 > y0) { p.pos.y = up1; if (!this.collides(p.pos.x, p.pos.y, p.pos.z)) { const mx = p.vel.x !== 0 ? 0 : -Math.sin(p.yaw) * 0.12, mz = p.vel.z !== 0 ? 0 : -Math.cos(p.yaw) * 0.12; this.moveAxis('x', mx || -Math.sin(p.yaw) * 0.12); this.moveAxis('z', mz || -Math.cos(p.yaw) * 0.12); const fy = this.collides(p.pos.x, p.pos.y - 0.08, p.pos.z); if (fy) { stepped = true; p.vel.y = 0; p.onGround = true; this.visOff = Math.max(-1.1, (this.visOff || 0) - (up1 - y0)); } else { p.pos.y = y0; } } else p.pos.y = y0; }
+      if (!stepped && !ahead) p.vel.y = 7.2;
     }
     // lift: op een liftblok met spring omhoog, met Shift omlaag naar het volgende liftblok in dezelfde kolom
     {
@@ -1884,7 +1892,7 @@ export class Game {
     this.target = this.raycast();
     // interactie: kijk je naar iets wat je kan bedienen? (E of ✋)
     const t = this.target, ex = this.eye;
-    const act = t && (t.x + 0.5 - ex.x) ** 2 + (t.y + 0.5 - ex.y) ** 2 + (t.z + 0.5 - ex.z) ** 2 < 25 ? actionFor(this, t) : null;
+    const act = (this.mega && this.mega.hyper && this.mega.hyper.actionFor()) || (t && (t.x + 0.5 - ex.x) ** 2 + (t.y + 0.5 - ex.y) ** 2 + (t.z + 0.5 - ex.z) ** 2 < 25 ? actionFor(this, t) : null); // hyperloop: instappen, zitten, uitstappen
     if ((act && act.label) !== (this.action && this.action.label)) {
       const hint = document.getElementById('use-hint'); if (hint) { hint.hidden = !act; if (act) hint.textContent = (this.touch ? '✋ ' : 'E · ') + act.label; }
       document.getElementById('t-use')?.classList.toggle('show', !!act);

@@ -306,8 +306,9 @@ function terminal(x, o, A, col, atA) { // atA: buis vertrekt naar het oosten, an
   if (Math.abs(ox) === 2) { const dd = Math.abs(x - A.dock); const door = dd === 3 || dd === 4; for (let y = y0 + 1; y <= y0 + 3; y++) col[y] = door && y <= y0 + 2 ? 0 : B.HYPER_GLASS; return roof; }
   if (Math.abs(ox) <= 1) return roof;                                                     // spoor van de capsule
   // perrons (ox -7..-3 noord, 3..7 zuid): vertrekscherm, banken, poortjes; trap en lift
-  if (Math.abs(ox) === 5 && x % 20 === 10) { col[y0 + 1] = B.POST; col[y0 + 2] = B.DEPARTURE_BOARD; }
-  if (Math.abs(ox) === 6 && x % 12 === 6) col[y0 + 1] = B.BENCH;
+  const stairExit = x >= x0 + 2 && x <= x0 + 18 && ox > 0; // TERRANOVA 17.0: geen bank of bord vlak boven de trap (blokkeerde de bovenste trede)
+  if (Math.abs(ox) === 5 && x % 20 === 10 && !stairExit) { col[y0 + 1] = B.POST; col[y0 + 2] = B.DEPARTURE_BOARD; }
+  if (Math.abs(ox) === 6 && x % 12 === 6 && !stairExit) col[y0 + 1] = B.BENCH;
   if (Math.abs(ox) === 4 && x % 4 === 2 && Math.abs(x - A.dock) > 8) col[y0 + 1] = B.GLASS;     // veiligheidshek, open bij de deuren
   if (atA) {
     // trap van de straat (zuidperron) en lift (noordperron, ook naar de stationshal)

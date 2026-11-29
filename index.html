@@ -278,6 +278,9 @@
   #lift-panel .lp-f { background: #2a3140; color: #fff; border: 1px solid #445; border-radius: 8px; padding: 6px 2px; cursor: pointer; display: flex; flex-direction: column; align-items: center; font-size: 15px; }
   #lift-panel .lp-f small { font-size: 9px; color: #cdb; } #lift-panel .lp-f.cur { background: #e8b830; color: #222; } #lift-panel .lp-f:hover { background: #3a4a66; }
   #lift-panel .lp-foot { display: flex; gap: 6px; margin-top: 8px; }
+  #hyper-hud { position: absolute; left: 50%; bottom: 78px; transform: translateX(-50%); background: rgba(6,18,28,.88); color: #e8f6ff; padding: 7px 14px; border-radius: 12px; font-size: 14px; z-index: 29; min-width: 280px; text-align: center; border: 1px solid rgba(0,229,255,.35); }
+  #hyper-hud .hh-bar { height: 5px; background: #23394a; border-radius: 3px; margin: 5px 0 3px; overflow: hidden; } #hyper-hud .hh-bar i { display: block; height: 100%; background: #00e5ff; }
+  #hyper-hud .hh-sub { font-size: 12px; color: #9fc4d8; }
   #lift-hud { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); background: rgba(16,20,28,.85); color: #ffd36a; padding: 6px 12px; border-radius: 10px; font-size: 14px; z-index: 29; white-space: nowrap; }
   #t-ride { display: none; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom, 0px)); width: 64px; height: 64px; font-size: 28px; }
   .is-touch #t-ride.show { display: grid; }
@@ -626,7 +629,7 @@
       <kbd>E</kbd><span>alle blokken</span>
       <kbd>Esc</kbd><span>pauze & opslaan</span>
     </div>
-    <p class="help tn-version" id="app-version">TERRANOVA 16.2 (ontwikkelversie) · versie 2026-11-29a <span class="muted">(vroeger Blokstad)</span></p>
+    <p class="help tn-version" id="app-version">TERRANOVA 17.0 (ontwikkelversie) · versie 2026-11-29b <span class="muted">(vroeger Blokstad)</span></p>
     <p class="help">Alles wordt op dit toestel bewaard. Met “Bestand” sla je een stuk op als TERRANOVA-bestand (<code>.blokstad</code>, het bestandsformaat van Blokstad) om te delen of te back-uppen. Oude <code>.blokstad</code>- en <code>.blokstad-bouw</code>-bestanden blijven werken.</p>
   </aside>
 </div>
@@ -1026,6 +1029,6 @@
       <div id="gi-results" class="tp-list" style="margin-top:6px"></div>
     </div>
   </div>
-<script type="module" src="./js/app.js?v=2026-11-29a"></script>
+<script type="module" src="./js/app.js?v=2026-11-29b"></script>
 </body>
 </html>

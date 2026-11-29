@@ -1170,7 +1170,7 @@ export class Traffic {
       if (!this.gcSigMesh) {
         this.gcSigMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), 120);
         this.gcSigMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120 * 3), 3); this.gcSigMesh.frustumCulled = false; this.group.add(this.gcSigMesh);
-        this.gcPoleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 3.2, 0.16).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: 0x333a40 }), 60); this.gcPoleMesh.frustumCulled = false; this.group.add(this.gcPoleMesh);
+        this.gcPoleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 3.2, 0.16).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: 0x4a525a }), 60); this.gcPoleMesh.frustumCulled = false; this.group.add(this.gcPoleMesh);
       }
       this.gcSignalStates();
       let n = 0, np = 0;
