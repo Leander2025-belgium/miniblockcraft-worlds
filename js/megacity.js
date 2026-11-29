@@ -9,7 +9,7 @@ import { hallBlock, hallFloor } from './stationhall.js';
 import { hash, placeTree, placeTreeVariety } from './city.js';
 import { G, T, TOWER_TX, TOWER_TZ, Y0 as TOWER_Y0, TILE_H as TOWER_H, CX, CZ, writeTower, floorY } from './megatower.js';
 import { isBoulevard, isGalleria, boulevardColumn, galleriaColumn, boulevardCrossing, shoppingPaths, GAL, boulevardShops, galleriaShops } from './shopping.js';
-import { GC, inGC, gcGround, gcUpper, tramColumn, tramStairTop, m2Column, tubeColumn, terminalB, gcPaths, WX0 as GC_WX0, EX1 as GC_EX1, HALL as GC_HALL, TRAM as GC_TRAM, NAME as GC_NAME, M2_X, M2_Z0, M2_Z1, HALL_SHOPS as GC_SHOPS, ENTR as GC_ENTR } from './grandcentral.js';
+import { GC, inGC, gcGround, gcUpper, tramColumn, tramStairTop, m2Column, tubeColumn, terminalB, gcPaths, WX0 as GC_WX0, EX1 as GC_EX1, HALL as GC_HALL, TRAM as GC_TRAM, NAME as GC_NAME, M2_X, M2_Z0, M2_Z1, HALL_SHOPS as GC_SHOPS, GALLERY_SHOPS as GC_GSHOPS, ENTR as GC_ENTR } from './grandcentral.js';
 
 export const TILES = 80, MW = TILES * T, ML = TILES * T;
 export const META = {
@@ -1341,6 +1341,7 @@ export function shopPlaces() {
   for (const S of boulevardShops()) if (!S.soort || !/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, S.side ? S.x - 1.5 : S.x + 1.5, S.z0 + S.w / 2]);
   const gate = [[gx, GAL.z0 - 2], [gx, GAL.z0 + GAL.N + 1], [GAL.x0 - 2, gz], [GAL.x0 + GAL.N + 1, gz]];
   for (const S of galleriaShops()) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, ...gate[S.side]]);
+  for (const S of [...GC_GSHOPS.west, ...GC_GSHOPS.east]) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, (GC_ENTR.x0 + GC_ENTR.x1) / 2, GC_ENTR.z0 - 3]); // 17.0: galerijen
   for (const S of [...GC_SHOPS.west, ...GC_SHOPS.east]) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, (GC_ENTR.x0 + GC_ENTR.x1) / 2, GC_ENTR.z0 - 3]);
   return (SHOPS_CACHE = out);
 }

@@ -106,6 +106,61 @@ export const HALL_SHOPS = {
   east: planRow(HALL.o1 - HALL.o0 - 1, ['restaurant', 'cafe', 'kleding', 'telefoon', 'chocolade', 'kluizen', 'toiletten', 'cadeau', 'fastfood', 'parfum', 'cafe'], 4402, used),
 };
 const SHOP_D = 16;
+// TERRANOVA 17.0: galerijen (+1 · +6 m) boven de winkelrijen langs beide lange wanden: west een premium winkelgalerij,
+// oost restaurants met een terras boven de hal. Trappen, roltrappen en panoramische glazen liften aan de galerijrand.
+export const GAL = { y: HALL.floor + 6, w: 6, stairs: [-34, 26], lift: 4 };     // vloerrij (je staat op y + 1), loopstrook, trappen (o), lift (o)
+export const GALLERY_SHOPS = {
+  west: planRow(HALL.o1 - HALL.o0 - 1, ['juwelier', 'kleding', 'parfum', 'schoenen', 'warenhuis', 'elektronica', 'cadeau', 'sport', 'boek'], 4403, used),
+  east: planRow(HALL.o1 - HALL.o0 - 1, ['restaurant', 'cafe', 'restaurant', 'fastfood', 'chocolade', 'restaurant', 'cafe', 'bakker'], 4404, used),
+};
+export function galleryShopAt(x, z, y) {
+  const o = z - RAIL_Z; if (x < HALL.x0 || x > HALL.x1 || o <= HALL.o0 || o >= HALL.o1 || y < GAL.y) return null;
+  const row = x < HALL.x0 + 1 + SHOP_D ? 'west' : x > HALL.x1 - 1 - SHOP_D ? 'east' : null; if (!row) return null;
+  const u = o - HALL.o0 - 1; return GALLERY_SHOPS[row].find(s => u >= s.u0 && u < s.u0 + s.w) || null;
+}
+// galerij, trappen, roltrappen, lift en terras voor één kolom (d = afstand tot de lange wand, 1 = tegen de wand)
+function gallery(x, o, d, row, col) {
+  const F = HALL.floor, Y = GAL.y, edge = SHOP_D + GAL.w;
+  if (d >= 1 && d <= edge) {
+    col[Y] = d > SHOP_D ? ((x + o) % 4 < 2 ? B.MARBLE : B.GRANITE) : B.CONCRETE;
+    for (let y = Y + 1; y <= Y + 5; y++) col[y] = 0;
+    if (d <= SHOP_D) {                                                       // winkel of restaurant op de galerij
+      const u = o - HALL.o0 - 1, S = GALLERY_SHOPS[row].find(s => u >= s.u0 && u < s.u0 + s.w);
+      if (S) { const v = SHOP_D - d; for (let l = 0; l < 5; l++) { const b = shopBlock(S, u - S.u0, v, l, SHOP_D, 5, true); if (l === 0) { if (b) col[Y] = b; } else if (b >= 0) col[Y + l] = b; } }
+      else col[Y + 5] = B.CONCRETE;
+    } else {
+      // loopstrook; oost: terras van de restaurants (tafels met stoelen, uitzicht over de hal)
+      const t = ((o % 8) + 8) % 8;
+      if (row === 'east' && d === SHOP_D + 3 && o > -60 && o < 70 && (t === 2 || t === 3 || t === 4)) col[Y + 1] = t === 3 ? B.TABLE : B.CHAIR;
+      if (row === 'west' && d === SHOP_D + 5 && o % 16 === 0) { col[Y + 1] = B.PLANTER; col[Y + 2] = B.LEAVES; }
+      if (d === edge) {                                                     // glazen balustrade met leuning, open bij trap en lift
+        const open = GAL.stairs.some(s0 => o === s0 + 6) || o === GAL.lift;
+        if (!open) { col[Y + 1] = B.GLASS; if (o % 8 === 0) col[Y + 2] = B.METAL; }
+      }
+      if (d === edge && o % 12 === 6) col[Y - 1] = B.LAMP;                  // licht onder de galerijrand
+    }
+    return Y + 5;
+  }
+  // trap (d = edge+1) en roltrap (edge+2) langs de galerijrand, bordes bovenaan; panoramische lift (edge+1)
+  for (const s0 of GAL.stairs) {
+    const s = o - s0;
+    if ((d === edge + 1 || d === edge + 2) && s >= 0 && s < 6) {
+      const y = F + 1 + s; for (let yy = F + 1; yy < y; yy++) col[yy] = B.CONCRETE;
+      col[y] = d === edge + 1 ? B.TILE : B.ESCALATOR;
+      for (let yy = y + 1; yy <= y + 3; yy++) col[yy] = 0;
+      return y;
+    }
+    if ((d === edge + 1 || d === edge + 2) && s === 6) { for (let yy = F + 1; yy < Y; yy++) col[yy] = B.CONCRETE; col[Y] = B.MARBLE; return Y; }
+    if (d === edge + 3 && s >= -1 && s <= 6) { const top = s === 6 ? Y : F + 1 + Math.max(0, s); col[top + 1] = B.GLASS; return top + 1; } // balustrade
+  }
+  if (o === GAL.lift && d === edge + 1) {
+    col[F] = B.ELEVATOR; col[Y] = B.ELEVATOR; for (let y = F + 1; y < Y; y++) col[y] = 0; for (let y = Y + 1; y <= Y + 4; y++) col[y] = 0;
+    return Y + 4;
+  }
+  if ((o === GAL.lift - 1 || o === GAL.lift + 1) && (d === edge + 1 || d === edge + 2)) { for (let y = F + 1; y <= Y + 4; y++) col[y] = B.GLASS; return Y + 4; } // glazen schacht
+  if (o === GAL.lift && d === edge + 2) { for (let y = F + 4; y <= Y + 4; y++) col[y] = B.GLASS; return Y + 4; }
+  return 0;
+}
 function hallShop(x, o, l) { // blok van een winkel in de hal (of -1 als hier geen winkel is)
   const row = x < HALL.x0 + 1 + SHOP_D ? 'west' : x > HALL.x1 - 1 - SHOP_D ? 'east' : null; if (!row) return -1;
   const u = o - HALL.o0 - 1, S = HALL_SHOPS[row].find(s => u >= s.u0 && u < s.u0 + s.w); if (!S) return -1;
@@ -239,6 +294,28 @@ function hall(x, o, col) {
     if (x % 32 === 0 && x > 5130 && x < 5240 && (o === -48 || o === 48)) for (let y = F + 1; y < roof - 1; y++) col[y] = B.METAL;
     for (let l = 0; l < 5; l++) { const b = hallShop(x, o, l); if (b >= 0 && l > 0) col[F + l] = b; else if (b >= 0 && l === 0 && b) col[F] = b; }
     const cx = x - 5184, co = o;
+    { const dw = x - HALL.x0, de = HALL.x1 - x; if (dw <= SHOP_D + GAL.w + 3) gallery(x, o, dw, 'west', col); else if (de <= SHOP_D + GAL.w + 3) gallery(x, o, de, 'east', col); }
+    // TERRANOVA 17.0: natuurstenen vloer met een windroos rond de infobalie, fonteinen, binnenbomen en een stationsklok
+    const ri0 = Math.hypot(cx + 0.5, co + 0.5);
+    if (ri0 >= 9 && ri0 < 10.2) col[F] = B.RED_GRANITE;
+    else if (ri0 >= 5 && ri0 < 9 && (Math.abs(cx + 0.5) < 0.9 || Math.abs(co + 0.5) < 0.9 || Math.abs(Math.abs(cx + 0.5) - Math.abs(co + 0.5)) < 0.9)) col[F] = B.GRANITE;
+    for (const [fx, fo] of [[-21, 8], [21, -8]]) {                                  // fonteinen (vrij van liften, roltrappen en looplijnen)
+      const rf = Math.hypot(cx - fx + 0.5, co - fo + 0.5);
+      if (rf < 5.2) { col[F] = B.MARBLE; col[F + 1] = rf >= 4.3 ? B.MARBLE : B.WATER; if (rf < 0.8) { col[F + 1] = B.MARBLE; col[F + 2] = B.WATER; col[F + 3] = B.WATER; col[F + 4] = B.WATER; } }
+    }
+    for (const fx of [-44, 44]) {
+      for (const ty of [-24, 24]) {                                                  // binnenbomen in plantenbakken
+        const rt = Math.hypot(cx - fx + 0.5, co - ty + 0.5);
+        if (rt < 2.2) { col[F + 1] = rt < 0.8 ? B.LOG : B.PLANTER; if (rt < 0.8) for (let y = F + 2; y <= F + 7; y++) col[y] = B.LOG; }
+        const rl = Math.hypot(cx - fx + 0.5, co - ty + 0.5);
+        for (let y = F + 6; y <= F + 11; y++) { const dy = (y - (F + 8.5)) / 1.3; if (rl * rl / 12 + dy * dy < 1.6 && !(rl < 0.8 && y <= F + 7)) col[y] = B.LEAVES; }
+      }
+    }
+    if (co === -36 && Math.abs(cx) <= 4) for (let y = F + 12; y <= F + 20; y++) {       // monumentale stationsklok boven het vertrekbord
+      const dy = y - (F + 16), r = Math.hypot(cx, dy); if (r > 3.7) continue;
+      col[y] = r > 2.8 ? B.METAL : B.PANEL_WHITE;
+      if ((cx === 0 && dy >= 0 && dy <= 2) || (dy === 0 && cx >= 0 && cx <= 2) || (r > 2.2 && r <= 2.8 && (cx === 0 || dy === 0))) col[y] = B.PAINT_BLACK;
+    }
     if (Math.abs(cx) <= 14 && co === -36) { for (let y = F + 5; y <= F + 10; y++) col[y] = B.DEPARTURE_BOARD; col[F + 11] = B.METAL; }   // groot vertrekbord
     if ((cx === -15 || cx === 14) && co === -36) for (let y = F + 1; y <= F + 11; y++) col[y] = B.METAL;
     const ri = Math.hypot(cx + 0.5, co + 0.5);
@@ -250,7 +327,10 @@ function hall(x, o, col) {
     if (x % 24 === 12 && o % 24 === 12 && !hallShopAt(x, o + RAIL_Z)) { col[F + 9] = B.LAMP; for (let y = F + 10; y < roof; y++) col[y] = B.METAL; } // hanglampen aan het dak
     if ((o === -60 || o === 60) && x % 40 === 4) { col[F + 1] = B.POST; col[F + 2] = B.POST; col[F + 3] = B.SIGN; }   // wegwijzers
   }
-  col[roof] = edgeX || edgeO ? B.METAL : (x % 16 === 0 || o % 6 === 0) ? B.METAL : B.GLASS;
+  // TERRANOVA 17.0: glazen tongewelf met een stalen diagrid (ruiten van 8 m) en zware gebogen spanten om de 32 m
+  const dg = ((x + o) % 8 + 8) % 8 === 0 || ((x - o) % 8 + 8) % 8 === 0;
+  col[roof] = edgeX || edgeO ? B.METAL : (x % 32 === 0 || dg) ? B.METAL : B.GLASS;
+  if (!edgeX && !edgeO && x % 32 === 0) { col[roof - 1] = B.METAL; col[roof - 2] = B.METAL; }
   return roof;
 }
 function entrance(x, z, col) {
@@ -490,6 +570,13 @@ export function gcAllPaths() {
   for (const X of XS) cutLine(oz(-95.5), oz(95.5), X, F, [...crossO.map(oz), ...(extra[X] || [])], false);
   for (const o of crossO) cutLine(5131, 5237, oz(o), F, [5157, 5175], true);
   shopZ.west.forEach(z => walk([[5131, z, F], [5112, z, F]])); shopZ.east.forEach(z => walk([[5237, z, F], [5256, z, F]]));
+  // TERRANOVA 17.0: galerijen (trap op, langs de winkels en restaurants, trap af)
+  for (const [row, xs, xw, xf] of [['west', HALL.x0 + SHOP_D + GAL.w + 1.5, HALL.x0 + SHOP_D + 3.5, HALL.x0 + SHOP_D - 2], ['east', HALL.x1 - SHOP_D - GAL.w - 0.5, HALL.x1 - SHOP_D - 2.5, HALL.x1 - SHOP_D + 3]]) {
+    const gz = GALLERY_SHOPS[row].map(S => oz(HALL.o0 + 1 + S.u0 + Math.floor(S.w / 2) - 0.5)), XH = row === 'west' ? 5131 : 5237;
+    for (const s0 of GAL.stairs) { walk([[XH, oz(s0 - 1.5), F], [xs, oz(s0 - 0.5), F], [xs, oz(s0 + 6.5), GAL.y], [xw, oz(s0 + 6.5), GAL.y]]); }
+    cutLine(oz(-90), oz(90), xw, GAL.y, [...gz, ...GAL.stairs.map(s0 => oz(s0 + 6.5))], false);
+    gz.forEach(z => walk([[xw, z, GAL.y], [xf, z, GAL.y]]));
+  }
   walk([[5175, oz(-40), F], [5181, oz(-40), F]]); walk([[5175, oz(-52), F], [5171, oz(-50), F]]); walk([[5175, oz(0), F], [5179, oz(0), F]]); // vertrekbord, automaat, infobalie
   for (const P of PLATFORMS) {
     const oe = P.o0 + 3.5, op = P.o0 + 1.5, os = P.o1 - 1.5;
@@ -527,6 +614,7 @@ export function gcPlace(x, y, z) {
   if (!inGC(x, z) && !(Math.abs(x - M2_X) < 26 && y < G - 16)) return null;
   if (y < G - 16 && Math.abs(x - M2_X) < 26) { const S = M2_STATIONS.find(s => Math.abs(z - s.z) <= 60); return S ? 'Metro M2 · ' + S.name + (S.name === 'Grand Central' ? ' (niveau -2)' : '') : 'Metro M2'; }
   if (y < G - 1 && Math.abs(z - TRAM_Z0) <= 31 && x >= TRAM.f0 && x <= TRAM.f1) { const P = TRAM_PLATS.find(p => o + RAIL_Z - TRAM_Z0 >= p.o0 && o + RAIL_Z - TRAM_Z0 <= p.o1); return 'Tramstation Grand Central (niveau -1)' + (P ? ' · perron ' + P.n : ''); }
+  if (y >= GAL.y + 1 && x >= HALL.x0 && x <= HALL.x1 && o >= HALL.o0 && o <= HALL.o1 && (x - HALL.x0 <= SHOP_D + GAL.w || HALL.x1 - x <= SHOP_D + GAL.w)) { const S = galleryShopAt(x, z, y); return NAME + ' · ' + (x - HALL.x0 <= SHOP_D + GAL.w ? 'premium winkelgalerij' : 'restaurantgalerij met terras') + ' (niveau +1, galerij)' + (S ? ' · ' + S.name + ' (' + S.soort.toLowerCase() + ')' : ''); }
   if (y >= HALL.floor && x >= HALL.x0 && x <= HALL.x1 && o >= HALL.o0 && o <= HALL.o1) { const S = hallShopAt(x, z); return NAME + ' · stationshal (niveau +1)' + (S ? ' · ' + S.name + ' (' + S.soort.toLowerCase() + ')' : ''); }
   if (y >= DECK && o >= SHED.o0 && o <= SHED.o1 && x >= PX0 && x <= PX1) { const P = platAt(o); return NAME + (P ? ` · perron ${P.n} (sporen ${P.tracks[0]} en ${P.tracks[1]})` : ' · sporen'); }
   if (x >= ENTR.x0 && x <= ENTR.x1 && z >= ENTR.z0 && z <= ENTR.z1) return NAME + ' · hoofdingang';

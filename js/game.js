@@ -2016,7 +2016,9 @@ export class Game {
       const dir = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'][Math.round(deg / 45) % 8];
       this.ui.coords.textContent = `x ${Math.floor(p.pos.x)} · z ${Math.floor(p.pos.z)} · hoogte ${h} m${this.gnmiNow && this.isGreen() ? ` · ${this.gnmiNow.icon} ${Math.round(this.gnmiNow.temp)} °C` : ''}${this.wallet && this.isGreen() ? ` · 💰 ${Math.round(this.wallet.balance)} VC` : ''}`;
       const zn = this.tiled && this.tiled.spec.zoneName ? this.tiled.spec.zoneName : zoneName;
-      const mt = this.mega && this.mega.hudText();
+      let mt = this.mega && this.mega.hudText();
+      // 17.0: in een winkel met een naam: hoeveel bewoners er nu winkelen (js/society.js)
+      if (mt && this.society && this.society.soc.shopIndex) { const now = performance.now(); if (mt !== this.shopHudKey || now - (this.shopHudT || 0) > 5000) { this.shopHudKey = mt; this.shopHudT = now; this.shopHud = ''; for (const n of this.society.soc.shopIndex().keys()) if (mt.includes(' · ' + n + ' (') || mt.endsWith(' · ' + n)) { const c = this.society.soc.shoppersAt(n, this.settings.hour ?? 12, this.society.dow()); if (c) this.shopHud = ` · 🛍 ${c.nu} klanten nu, ${c.vandaag} vandaag`; break; } } mt += this.shopHud || ''; }
       const zt = mt || zn(p.pos.x, p.pos.z);
       this.ui.place.textContent = hudSafe(this.ride ? this.rideInfo || '🚡 Kabelbaan' : `${zt && typeof zt === 'string' ? zt + ' · ' : ''}kijkrichting ${dir}${fly}`);
       return;

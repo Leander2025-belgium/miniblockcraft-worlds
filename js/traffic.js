@@ -2,7 +2,7 @@
 // De paden van alle geladen tegels worden aan elkaar gekoppeld: voertuigen rijden over tegelgrenzen,
 // slaan af op kruispunten, houden afstand, bussen stoppen aan haltes, trams en treinen aan perrons.
 // Trams en treinen bestaan alleen waar er echt sporen liggen.
-import { TRAIN_LINES, trainLine, plannedTrack, trackDir, lineOfTrack } from './raillines.js';
+import { TRAIN_LINES, trainLine, plannedTrack, trackDir, lineOfTrack, pickTrainLine } from './raillines.js';
 import * as THREE from 'three';
 import { Trips } from './ovtrips.js';
 import { METRO_LEAVES, buildModels, CAR_COLORS, BUS_COLORS, TRAM_COLORS, METRO_COLORS, SHIRTS, PANTS, SKIN, HAIR } from './vehicles.js';
@@ -479,7 +479,7 @@ export class Traffic {
     for (const c of cand) { r -= c.len; if (r <= 0) { e = c; break; } }
     let nearD = null; // eigen auto: op het dichtste stuk weg, op de dichtste plek
     if (this.spawnNearPos) { let bd = 1e18; for (const c of cand) for (let i = 0; i < c.pts.length; i += 3) { const d = (c.pts[i] - player.x) ** 2 + (c.pts[i + 2] - player.z) ** 2; if (d < bd) { bd = d; e = c; nearD = c.cum[i / 3]; } } }
-    const rr = Math.random();
+    let rr = Math.random();
     if (kind === 'ship') {
       const type = shipTypeFor(e.cls, rr), T = SHIP_TYPES[type];
       if (T.L > e.len + 200 && !T.small) return null;
@@ -489,6 +489,9 @@ export class Traffic {
       for (const b of this.agents) if (b.kind === 'ship' && b.route[0].e === e && Math.abs(b.d - a.d) < a.L + b.L) return null;
       this.agents.push(a); return a;
     }
+    // TERRANOVA 17.0: lijn van een trein vooraf (perronspoor → lijn, anders volgens het aandeel); het model volgt de lijn
+    const tLine = kind === 'train' && (!e.line || e.line === 'IC') ? (e.trk >= 1 && e.trk <= 22 ? lineOfTrack(e.trk) : pickTrainLine(Math.random())) : null;
+    if (tLine) rr = trainLine(tLine).model === 'ice' ? rr * 0.49 : 0.5 + rr * 0.49;
     const a = { kind, ...(kind === 'walk' ? { L: 0.5 } : consist(kind, rr)), route: [{ e, dir: kind === 'car' || kind === 'bus' ? 1 : (kind === 'metro' || kind === 'tram' || kind === 'train') ? this.runDir(e) : Math.random() < 0.5 ? 1 : -1 }], v: 0, wait: 0, r: rr,
       color: kind === 'car' ? ({ taxi: 0xf1c40f, police: 0xf4f6fa, ambulance: 0xf4f4f0, fire: 0xc8102e }[consist(kind, rr).secs[0].m] ?? CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)])
         : kind === 'bus' ? BUS_COLORS[Math.floor(Math.random() * BUS_COLORS.length)]
@@ -497,7 +500,7 @@ export class Traffic {
     if (kind === 'train') a.color = a.ice ? 0xf4f4f2 : 0xc8102e;
     if (kind === 'bus' && e.line && e.line[0] === 'B') a.line = e.line;
     if ((kind === 'tram' || kind === 'train') && e.line) a.line = e.line;
-    if (kind === 'train' && (!e.line || e.line === 'IC')) { a.line = e.trk >= 1 && e.trk <= 22 ? lineOfTrack(e.trk) : Math.random() < TRAIN_LINES[0].share ? 'IC' : 'S1'; if (a.line === 'S1') a.color = 0x2e86de; if (e.trk >= 1 && e.trk <= 22) a.gcPlan = e.trk; } // 16.2: Intercity of Sprinter // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
+    if (kind === 'train' && tLine) { a.line = tLine; const TL = trainLine(tLine); if (TL.id !== 'IC') a.color = parseInt(TL.color.slice(1), 16); if (e.trk >= 1 && e.trk <= 22) a.gcPlan = e.trk; } // 16.2: Intercity of Sprinter // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
     if (kind === 'metro') { a.line = e.line || ('M' + (1 + Math.floor(rr * 6))); let h = 0; for (const ch of a.line) h = (h * 31 + ch.charCodeAt(0)) >>> 0; a.color = METRO_COLORS[h % METRO_COLORS.length]; }
     if (kind === 'walk') {
       a.shirt = SHIRTS[Math.floor(Math.random() * SHIRTS.length)]; a.pants = PANTS[Math.floor(Math.random() * PANTS.length)];

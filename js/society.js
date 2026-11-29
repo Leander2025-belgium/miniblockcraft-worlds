@@ -103,6 +103,15 @@ export class Society {
     return { act: 'onderweg', x: s.at.x + (s.naar.x - s.at.x) * k, z: s.at.z + (s.naar.z - s.at.z) * k, van: s.at, naar: s.naar, doel: this.purpose(pl, s), tot: s.tot };
   }
   purpose(pl, s) { let i = pl.indexOf(s); if (i < 0) i = pl.findIndex(x => x.act === s.act && Math.abs(x.van - s.van) < 1e-6); const nxt = i < 0 ? null : pl[i + 1]; if (nxt && nxt.act === 'winkelen' && nxt.at && nxt.at.name) return (nxt.at.soort && /Restaurant|Café|Snelbuffet/.test(nxt.at.soort) ? 'eten bij ' : 'winkelen bij ') + nxt.at.name; return nxt ? ({ werk: 'naar het werk', school: 'naar school', winkelen: 'boodschappen doen', 'vrije tijd': 'vrije tijd', thuis: 'naar huis', slapen: 'naar huis' }[nxt.act] || 'onderweg') : 'naar huis'; }
+  // TERRANOVA 17.0: winkelgedrag. Hoeveel bewoners zijn nu in deze winkel (winkelen = binnen, producten bekijken) en wat
+  // geven ze er vandaag virtueel uit (per bezoek een vast bedrag uit de bewoner en de winkel; geen echt geld)
+  shopIndex() { if (!this.byShop) { this.byShop = new Map(); for (const p of this.people) { const n = p.shop && p.shop.name; if (!n) continue; let L = this.byShop.get(n); if (!L) this.byShop.set(n, L = []); L.push(p); } } return this.byShop; }
+  shoppersAt(name, hour, dow) {
+    const L = this.shopIndex().get(name); if (!L) return null;
+    let nu = 0, vandaag = 0, omzet = 0;
+    for (const p of L) { const pl = this.plan(p, dow); for (const s of pl) if (s.act === 'winkelen' && s.at === p.shop) { vandaag++; const e = 6 + Math.floor(rng(p.id * 13 + (s.van * 4 | 0))() * 90); if (s.van <= hour) omzet += e; if (hour >= s.van && hour < s.tot) nu++; } }
+    return { nu, vandaag, vaste: L.length, omzet };
+  }
   // telling per activiteit op een uur
   census(hour, dow) { const c = Object.fromEntries(ACTS.map(a => [a, 0])); for (const p of this.people) c[this.state(p, hour, dow).act]++; return c; }
   // verloop over een dag (per half uur): hoeveel mensen onderweg
