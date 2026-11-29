@@ -27,6 +27,10 @@ uniform float fogFar;
 uniform float day;
 uniform float time;
 uniform float occ;
+uniform vec3 sunDir;    // TERRANOVA 17.0: zon, hemel en grafisch niveau (glas weerspiegelt, zonzijde lichter)
+uniform vec3 sunColor;
+uniform vec3 skyTop;
+uniform float fx;
 varying vec3 vColor;
 varying vec3 vWorld;
 varying float vDist;
@@ -34,8 +38,25 @@ varying float vSide;
 varying vec3 vRel;
 float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 ${TONE_GLSL}
+vec3 envRefl(vec3 r, float daylight) {
+  float y = r.y, az = atan(r.z, r.x), colA = floor(az * 26.0), hgt = 0.03 + 0.16 * h3(vec3(colA, 1.0, 2.0)) * h3(vec3(colA, 3.0, 1.0));
+  vec3 sky = mix(fogColor, skyTop, clamp(y * 1.6, 0.0, 1.0)) * daylight;
+  float bld = step(y, hgt) * step(-0.02, y), winL = step(0.72, h3(vec3(floor(az * 210.0), floor(y * 90.0), 7.0))) * (1.0 - day);
+  vec3 city = mix(vec3(0.20, 0.23, 0.28) * (0.35 + 0.65 * daylight), vec3(1.0, 0.82, 0.55), winL * 0.8);
+  vec3 e = mix(sky, mix(city, fogColor * daylight, 0.25 + 0.35 * smoothstep(0.0, hgt, y)), bld);
+  e = mix(e, vec3(0.13, 0.13, 0.14) * (0.3 + 0.7 * daylight), smoothstep(-0.01, -0.12, y));
+  return e + sunColor * pow(max(dot(r, normalize(sunDir)), 0.0), 600.0) * 4.0 * day;
+}
 void main() {
   vec3 col = vColor * mix(0.16, 1.0, day);
+  vec3 n = vec3(0.0, 1.0, 0.0);
+  if (fx > 0.5) {
+    // vlakke normaal uit de afgeleiden (relatief tegenover de camera: nauwkeurig, ook op telefoons)
+    n = normalize(cross(dFdx(vRel), dFdy(vRel))); if (dot(n, vRel) > 0.0) n = -n;
+    float sunF = max(dot(n, normalize(sunDir)), 0.0);
+    col *= mix(1.0, 0.82 + 0.36 * sunF, day);           // zonzijde lichter, schaduwzijde koeler
+    col = mix(col, col * vec3(0.92, 0.96, 1.06), (1.0 - sunF) * 0.5 * day);
+  }
   if (vSide > 0.5) {
     // gevel: raamraster, 's nachts deels verlicht. Torens van Megatower City (TERRANOVA 14.2): hetzelfde patroon als hun
     // gevel van dichtbij (js/megacity.js facadeBlock): 2 vliesgevel, 3 bandramen, 4 banden, 5 lamellen, 6 natuursteen
@@ -65,6 +86,13 @@ void main() {
         if (yy > 920.0) col = mix(col, led, night * 0.6);
       }
     }
+    // glas (fx ≥ 1): weerspiegelt lucht, zon en de stad, sterker onder een scherpe hoek (Fresnel)
+    if (fx > 0.5 && st > 1.5) {
+      vec3 v = normalize(-vRel), r = reflect(-v, n);
+      float fr = 0.06 + 0.94 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
+      float glass = win * (st > 6.5 ? 0.85 : st < 2.5 ? 0.8 : 0.5);
+      col = mix(col, envRefl(r, mix(0.16, 1.0, day)) * 0.92, glass * clamp(0.18 + fr, 0.0, 0.9));
+    }
     float lit = win * step(0.66 + occ * 0.6, h3(cell)) * (1.0 - day);
     col = mix(col, vec3(1.0, 0.84, 0.55), lit * 0.85);
   }
@@ -81,7 +109,7 @@ export class FarView {
     this.data = new Map();
     this.mat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FRAG,
-      uniforms: { fogColor: { value: new THREE.Vector3() }, fogNear: { value: 400 }, fogFar: { value: 2000 }, day: { value: 1 }, time: { value: 0 }, occ: { value: 0 } },
+      uniforms: { fogColor: { value: new THREE.Vector3() }, fogNear: { value: 400 }, fogFar: { value: 2000 }, day: { value: 1 }, time: { value: 0 }, occ: { value: 0 }, sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.45) }, sunColor: { value: new THREE.Vector3(1, 0.97, 0.9) }, skyTop: { value: new THREE.Vector3(0.3, 0.5, 0.85) }, fx: { value: 1 } },
     });
     // grondvlak onder de hele kaart en ver daarbuiten (geen lege lucht onder de horizon)
     const SX = this.nx * this.T, SZ = this.nz * this.T, M = 6000, gy = this.G - 2.5, gc = spec.groundColor || [0.55, 0.56, 0.52];
@@ -270,6 +298,7 @@ export class FarView {
   update(env, far, tiles, px, pz) { // verre blokken alleen verbergen als de echte tegel helemaal opgebouwd is
     const u = this.mat.uniforms;
     u.fogColor.value.set(...env.sky); u.day.value = env.day;
+    if (env.sun) u.sunDir.value.copy(env.sun); if (env.sunColor) u.sunColor.value.set(...env.sunColor); if (env.top) u.skyTop.value.set(...env.top);
     u.fogNear.value = far * 0.6; u.fogFar.value = far * 1.6; // grond blijft ver zichtbaar, geen lege band onder de horizon
     const lim = (far + this.T) ** 2;
     for (const [k, m] of this.meshes) {

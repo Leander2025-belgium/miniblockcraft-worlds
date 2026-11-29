@@ -61,5 +61,6 @@ export const PROFILES = {
   gemiddeld: { quality: 'normal', shadows: false, view: 160, lod: 1600, fpsCap: 0, adaptView: false },
   hoog: { quality: 'normal', shadows: true, view: 224, lod: 2600, fpsCap: 0, adaptView: false },
   ultra: { quality: 'ultra', shadows: true, view: 320, lod: 4000, fpsCap: 0, adaptView: false },
+  cinematic: { quality: 'cinematic', shadows: true, view: 384, lod: 5000, fpsCap: 0, adaptView: false }, // 17.0: zwaarste profiel, optioneel (nabewerking met gloed)
   adaptief: { quality: 'sharp', shadows: true, view: 224, lod: 2600, auto: true, fpsCap: 0, adaptView: true },
 };
