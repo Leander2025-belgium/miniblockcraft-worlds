@@ -1,5 +1,26 @@
 # Changelog
 
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-29b — branch `terranova-17`
+
+Eerste ronde van de 17.0-opdracht: hyperloop, grafische engine, stationshal. Grote delen van de opdracht zijn nog niet
+gebouwd; zie [`docs/terranova-17.md`](docs/terranova-17.md) voor wat er is, wat gedeeltelijk is en wat ontbreekt.
+
+### Nieuw
+- 🚄 Hyperloop: holle capsule met echte schuifdeuren, stoelen, ramen en schermen; normaal instappen, plaats nemen, meerijden
+  (lopen in de capsule, vier camera's met V, rit-HUD, omroep) en uitstappen; knop ✋ als alternatief op de telefoon.
+- 🎨 Grafische engine: microfacet-glans en omgevingsweerspiegeling per materiaal, glas van verre torens weerspiegelt,
+  zachtere schaduwen; nabewerking (ambient occlusion, gloed, kleurcorrectie) voor Ultra en het nieuwe profiel Cinematic.
+- 🚉 Stationshal Grand Central: diagriddak, galerijen met premium winkels en restaurants met terras, trappen, roltrappen
+  en panoramische liften, stationsklok, fonteinen, binnenbomen.
+- 🚆 Vier treinlijnen met eigen perronsporen: hogesnelheidstrein, Intercity, Sprinter, regionale trein.
+- 🛍 In een winkel: hoeveel bewoners er nu winkelen en vandaag kwamen.
+- 💾 Generator Megatower City versie 8; bewerkte stukken op versie 6 of 7 kunnen met back-up vernieuwd worden.
+
+### Opgelost
+- Je kon niet normaal in de hyperloop stappen (gesloten doos, deuren naast de schermopeningen, capsule scheef in de buis).
+- Automatisch opstappen haalde een volle trede niet (trappen van blokken zonder zelf te springen).
+- Bank boven de bovenste trede van de luchthaventerminal; seinpalen van 16.2 tekenden zwart.
+
 ## TERRANOVA 16.2 (ontwikkelversie) · 2026-11-29a — branch `terranova-16.2`
 
 Open punten uit 16.1. Details en grenzen: [`docs/terranova-16.2.md`](docs/terranova-16.2.md).

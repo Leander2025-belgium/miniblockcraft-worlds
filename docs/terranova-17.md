@@ -1,0 +1,183 @@
+# TERRANOVA 17.0 — ontwikkelversie
+
+Branch `terranova-17`, gebouwd op 16.2 (main `adcad3e`). Versie `2026-11-29b`.
+
+**Status: TERRANOVA 17.0 — ONTWIKKELVERSIE.** De opdracht beschrijft 20 fasen. In deze ronde zijn stap A (hyperloop) en
+stap B (grafische engine) gebouwd en getest. Van stap C (Grand Central en winkels) is een eerste deel klaar. Het grootste
+deel van de stappen D tot en met G is **niet** gebouwd. Hieronder staat per punt wat er is, wat gedeeltelijk is en wat
+ontbreekt. Er is geen enkele claim over echte GPU- of telefoonprestaties: alles is gemeten in een browser zonder grafische
+kaart (SwiftShader).
+
+## 1. Wat gebouwd is
+
+### Stap A — hyperloop: normaal instappen (fase 5)
+
+**Oorzaak van het probleem.** De capsule was een gesloten doos zonder botsingen; de deuren waren losse platen vóór die doos.
+Je zag dus nooit een opening en liep door de wanden heen. Bovendien:
+- stond de capsule 0,5 m naast het midden van de buis, en zaten zijn deuren niet voor de openingen in de perronschermen
+  (die liggen op dok + 3..4, de deuren stonden op dok ± 3,5);
+- haalde het automatisch opstappen een volle trede van 1 m niet (het sprongetje van 7,2 m/s kwam ± 0,8 m hoog). Wie de
+  trap naar de terminal op liep zonder zelf te springen, bleef op de eerste trede staan;
+- stond er op de luchthaventerminal een bank boven de bovenste trede van de trap.
+
+**Nieuw (js/hyperloop.js, js/game.js):**
+- holle capsule: carrosserie in stukken tussen de deuropeningen, ramen, 18 stoelen met gangpad, plafondlicht, leuningen,
+  informatieschermen aan beide kopwanden (bestemming, snelheid, voortgang), koplampen en sluitlichten;
+- vier schuifdeuren die écht een opening vrijgeven; wanden, kopse kanten met neus en stoelen botsen
+  (`game.collides` → `hyper.hits`); de deuropening is alleen vrij met open deuren;
+- capsule in het midden van de buis, deuren precies voor de schermopeningen (A en B);
+- E of de ✋-knop: **Instappen in de hyperloop** (op het perron, rustig door de dichtstbijzijnde deur naar binnen, ook
+  als alternatief op de telefoon), **Plaats nemen**, **Opstaan**, **Uitstappen** (bij een deur);
+- tijdens de rit: lopen in de capsule (botsingen met wanden en stoelen, deuren dicht), vier camera's met V
+  (passagier, raam, binnenaanzicht, buiten), rit-HUD met snelheid, aankomsttijd en voortgangsbalk, omroep bij vertrek,
+  bij het naderen en bij aankomst;
+- veiligheid: wie in de buis of in een deuropening staat, houdt de capsule tegen; sluit een deur terwijl je in de opening
+  staat, dan word je naar de dichtstbijzijnde kant geduwd (nooit vast in een wand);
+- echt één blok opstappen (alle trappen van blokken in alle werelden), met vloeiende camera.
+
+**Test (tests/browser/hyperloop17.cjs).** De speler begint op straat buiten de terminal. Hij loopt met de gewone besturing
+(W ingedrukt, kijkrichting naar het volgende punt, echte botsingen) de trap op naar het perron. Met dichte deuren raakt hij
+de capsule niet binnen. Daarna wacht hij op de capsule met open deuren, loopt door de deuropening naar binnen en neemt
+plaats met E. Hij rijdt mee naar de luchthaven, staat op, stapt door de deur uit en loopt de trap af naar de luchthaven.
+De terugreis maakt hij met de instapknop. De speler wordt nergens verplaatst. Alleen tijdens het stilstaand wachten op het
+perron zet de test de klok vooruit.
+
+Uitslag: geslaagd. Heen 252 km/u top, 0 stappen buiten de capsule, 4 camera's gebruikt. Bij de luchthaven stapt hij uit
+en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand Central is ook geslaagd.
+
+### Stap B — grafische engine (fasen 1 en 2, gedeeltelijk)
+
+- **Wereldshader (js/game.js):** nieuw grafisch niveau `fx` per beeldkwaliteit (Snel 0 · Normaal 1 · Scherp/Ultra 2 ·
+  Cinematic 3). Vanaf Normaal: microfacet-glans (GGX met Schlick-Fresnel) per materiaalklasse uit js/materials.js
+  (metaal kleurt zijn weerspiegeling, gepolijste steen glanst scherp, beton breed en zwak), en een omgeving die glas en
+  metaal weerspiegelen: lucht, zon en een stadssilhouet aan de horizon met 's avonds brandende ramen (in plaats van een
+  reflectieprobe). Vanaf Scherp: reliëf uit de textuur ook in de normaal (voegen en stenen in glans en natte plekken) en
+  een zachtere schaduwrand (16 monsters op een gedraaide schijf).
+- **Verre gebouwen (js/lod.js):** zonzijde lichter, schaduwzijde koeler, en het glas van verre torens weerspiegelt lucht,
+  zon en stad met Fresnel. Eerst was dit volledig onbelicht.
+- **Nabewerking (js/post.js), alleen Ultra en Cinematic:** ambient occlusion uit de diepte (12 monsters, met
+  afstandscontrole), gloed rond felle lichtpunten (Cinematic), lichte kleurcorrectie en vignet. De lichtere profielen
+  tekenen nog rechtstreeks naar het scherm: daar zijn er geen extra kosten.
+- **Profiel Cinematic** (instellingen → grafisch profiel): beeldkwaliteit Cinematic, schaduwkaart 4096, zicht 384 m.
+  Batterijbesparing, Laag, Gemiddeld, Hoog, Ultra en Adaptief bestonden al en blijven.
+- **Grenzen:** geen nieuwe texturen of normal maps (het reliëf komt uit de bestaande textuur), geen echte
+  reflectieprobes of screen-space reflections, geen nieuwe weer- of nachteffecten (fase 2: alleen het glas
+  's avonds en het licht van verre gebouwen veranderen). De voertuigen gebruiken nog hun onbelichte materialen.
+  Multisampling in de nabewerking gaf in SwiftShader een zwart beeld en staat uit.
+- **Test (tests/browser/graphics17.cjs):** vaste camera's (plaza naar de toren, stationshal, galerij, avond) per
+  kwaliteitsniveau, met schermafdruk en frametijd. Gecontroleerd: het juiste niveau per kwaliteit, nabewerking alleen bij
+  Ultra en Cinematic, geen shaderfouten.
+
+### Stap C — Grand Central (fase 4, deel 1) en winkelgedrag (fase 7, deel)
+
+- **Stationshal (js/grandcentral.js):** glazen tongewelf met een stalen diagrid (ruiten van 8 m) en zware gebogen spanten
+  om de 32 m. Galerijen langs beide lange wanden op +6 m: west een premium winkelgalerij (17 winkels: juwelier, mode,
+  parfum, schoenen, warenhuis, elektronica, …), oost 17 zaken waarvan 7 restaurants, met een terras van tafels en stoelen
+  aan de rand, uitzicht over de hal. Er zijn trappen, roltrappen en panoramische glazen liften naar de galerijen, en een
+  glazen balustrade met leuning. Verder een monumentale stationsklok boven het grote vertrekbord, twee fonteinen, vier
+  binnenbomen in plantenbakken en een windroos van rood en grijs graniet rond de infobalie. De 38 winkels van de hal
+  blijven.
+- **Reizigers** lopen ook over de galerijen (trap op, langs de winkels en restaurants, trap af).
+- **Treinlijnen (js/raillines.js):** vier lijnen met eigen perronsporen:
+  - hogesnelheidstrein HST op 1–2 en 12–13, met het hogesnelheidsmodel;
+  - Intercity op 3–6 en 14–17;
+  - Sprinter op 7–9 en 18–20;
+  - regionale trein R op 10–11 en 21–22.
+
+  Het vertrekbord, de planner en de spoortoewijzing (16.2) volgen. Alle bestemmingen bestaan: Luchthaven en Westkust
+  (buiten de kaart).
+- **Winkelgedrag (js/society.js):** per winkel met een naam ziet de HUD hoeveel bewoners er nu winkelen en hoeveel er
+  vandaag kwamen, met een virtuele omzet (geen echt geld). Gemeten om 17:30 op een gewone dag:
+  - 258 bewoners in een winkel;
+  - 1.438 bezoeken die dag;
+  - 89 bezoeken aan de galerijwinkels.
+- **Savegames (fase 18):** de generator van Megatower City staat op versie 8. Versie 7 (16.2) is bevroren in
+  js/legacy/*-v7.js. Bewerkte stukken blijven zoals ze waren; er wordt niets automatisch overschreven. Via pauzemenu →
+  Wereld kan je een stuk op versie 6 of 7 vernieuwen: eerst komt er een back-up per versie (`@v6` of `@v7`), je eigen
+  blokken blijven en de rest wordt de nieuwe stad. Daarna kan je de back-up terugzetten. Getest in
+  tools/check-migratie.mjs (v6 → 8 en v7 → 8).
+
+## 2. Gedeeltelijk gebouwd
+
+| Fase | Wat er is | Wat ontbreekt |
+|---|---|---|
+| 1 Graphics | GGX, omgevingsweerspiegeling, AO, gloed, Cinematic | nieuwe texturen, normal maps, SSR, reflectieprobes, voertuigmaterialen |
+| 2 Licht en weer | glas en verre gebouwen | nieuwe nacht-, regen-, sneeuw- en mistweergave |
+| 4 Grand Central | hal, galerijen, restaurants, klok, fonteinen, lijnen | perrons (wagenposities, zuilen), tram −1 en metro −2 vernieuwen, personeel en klanten in restaurants, realistische vertragingen |
+| 4.5 Treinlijnen | vier lijnen op de bestaande corridor | nieuwe bestemmingen (er bestaat geen tweede spoorlijn) |
+| 7 Winkels | winkelgedrag van bewoners, galerijwinkels | Galleria en Grand Boulevard visueel vernieuwen |
+| 18 Savegames | v8 met bevroren v7, migratie met back-up | — |
+
+## 3. Niet gebouwd
+
+- Fase 3 (Megatower 17.0: nieuwe gevelzones, kroon, sky lounge). De bestaande top met sky lounge, panoramarestaurant,
+  observatieplatform en lichtkroon blijft ongewijzigd.
+- Fase 6 (nieuwe stadsdelen), fase 8 (nieuwe voertuigmodellen en LOD), fase 9 (AI-relaties, animaties),
+  fase 10 (wildernis, Alpen, OSM), fase 11 (zelfgebouwde infrastructuur voor verkeer), fase 12 (carrières),
+  fase 13 (multiplayer), fase 14 (geluid), fase 15 (nieuwe interface), fase 16 (prestatie-optimalisaties) en
+  fase 17 (gameplaytests trein, winkelcentrum, carrière, bouwen en multiplayer als nieuwe tests).
+- Fase 20: de acceptatiecriteria voor een afgeronde release zijn niet gehaald. Deze versie heet daarom
+  **TERRANOVA 17.0 — ONTWIKKELVERSIE**.
+
+## 4. Aangepaste bestanden
+
+- `js/hyperloop.js` — holle capsule, botsingen, instappen, zitten, lopen tijdens de rit, camera's, HUD, omroep
+- `js/game.js` — botsingen met de capsule, camera en acties van de hyperloop, één blok opstappen, wereldshader (fx, GGX,
+  omgeving, zachte schaduw, reliëf in de normaal), nabewerking, winkelbezoek in de HUD
+- `js/post.js` (nieuw) — nabewerking
+- `js/lod.js` — belichting en glas van verre gebouwen
+- `js/adaptive.js`, `index.html` — profiel en beeldkwaliteit Cinematic, rit-HUD, versie
+- `js/grandcentral.js` — stationshal, galerijen, winkels en restaurants op de galerij, klok, fonteinen, bomen, looplijnen,
+  terminaltrap zonder bank
+- `js/raillines.js`, `js/traffic.js` — vier treinlijnen, model per lijn; seinpalen niet meer zwart
+- `js/society.js`, `js/megacity.js` — winkelgedrag, galerijwinkels als bestemming, generatorversie 8
+- `js/migrate161.js`, `js/app.js`, `js/legacy/*-v7.js` — savegamemigratie v7 → v8
+- tests: `tests/browser/hyperloop17.cjs`, `tests/browser/graphics17.cjs`, `tools/check-17.mjs`,
+  `tools/check-migratie.mjs`, `tests/run-all.mjs`
+
+## 5. Architectuurbeslissingen
+
+- **Hyperloop zonder voxels voor de capsule.** De capsule beweegt en past niet op het blokraster. Daarom heeft hij een
+  eigen botsingsmodel: dunne rechthoeken in de lokale assen van de capsule. Die worden gekoppeld in `game.collides`,
+  zodat lopen, opstappen en vallen precies zo werken als tegen blokken.
+- **Grafisch niveau in de bestaande shader, niet per blok.** De blokwereld en de mesher blijven ongewijzigd. Elk blok
+  houdt één tekenopdracht per chunk. De materiaalklasse uit js/materials.js bepaalt de glans.
+- **Nabewerking alleen voor de zware profielen.** De lichtere profielen houden exact dezelfde kosten als 16.2.
+- **Galerijen in de generator.** De galerijen zitten in de generator, net als de rest van het station: deterministisch,
+  in de worker, met de bestaande winkelopbouw (`shopBlock`). De nieuwe hal is versie 8; oude bewerkingen blijven
+  beschermd.
+- **Treinlijnen op de bestaande spoorlijn.** Er zijn geen nieuwe bestemmingen verzonnen. Alle lijnen rijden naar
+  Luchthaven of Westkust, met een eigen stoppatroon, model en kleur.
+
+## 6. Testresultaten
+
+REGRESSIE_HIER
+
+## 7. Metingen
+
+METINGEN_HIER
+
+## 8. Bekende problemen
+
+- De rit-HUD toont de vertrektijd van de capsule; de vertrektijd op het vertrekscherm is die van de planner. Beide
+  volgen dezelfde dienstregeling.
+- De terrastafels van de restaurantgalerij zijn decor: er zitten geen klanten aan en er is geen personeel.
+- In de hal lopen de looplijnen van voetgangers niet om de fonteinen heen (die liggen bewust naast de lijnen).
+- Gesimuleerde treinen zijn nog niet aan een precieze vertrektijd van het bord gekoppeld (zoals in 16.2).
+
+## 9. Compatibiliteit
+
+- Wereld-ID's, opslagsleutels, exportformaat, ViridCoin, carrières en instellingen zijn ongewijzigd.
+- Megatower City generator v8. Bewerkte stukken op v6/v7 blijven zichtbaar zoals bewaard en kunnen op vraag vernieuwd
+  worden, met een back-up.
+- 22/10/6 sporen, de hyperloop, de Galleria, de Grand Boulevard, de 250 + 25 verdiepingen en de toren van 1.000 m zijn
+  ongewijzigd en worden gecontroleerd (tools/check-grandcentral.mjs, tools/check-megacity.mjs).
+
+## 10. Volgende stappen
+
+1. Fase 3: Megatower-top en gevelzones.
+2. Fase 4: perrons, tram −1 en metro −2, personeel en klanten in de restaurants.
+3. Fase 8: één volledig nieuw referentietreinmodel met LOD.
+4. Fase 11: zelfgebouwde wegen in het verkeersnetwerk (één wereld).
+5. Fasen 12–15: carrières, multiplayer, geluid en interface.
+6. Fase 16: meten op een echte GPU en telefoon.
