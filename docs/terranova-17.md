@@ -151,7 +151,22 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 
 ## 6. Testresultaten
 
-REGRESSIE_HIER
+Alles in een browser zonder grafische kaart (headless Chromium + SwiftShader), browsertests met `QUICK=1`.
+
+| Test | Uitslag |
+|---|---|
+| `tests/run-all.mjs` (alle controles zonder browser, ook de nieuwe `tools/check-17.mjs`) | geslaagd (622 s) |
+| `hyperloop17` (nieuw: straat → perron → instappen → rit → uitstappen → luchthaven → terugreis) | geslaagd (82 s) |
+| `graphics17` (nieuw: vaste camera's per kwaliteit, nabewerking alleen Ultra/Cinematic) | geslaagd (apart gedraaid) |
+| `terranova162` (seinen 22/10/6, treinen op hun spoor, Galleria-schil, OV-kaart, telefoon) | geslaagd (698 s) |
+| `centraal`, `megarevolutie`, `reizigers-auto`, `bewoners`, `planner16`, `torenbezoekers` | geslaagd |
+| `compat16`, `crashherstel`, `opslaan-herladen`, `savegame` | geslaagd |
+| `graphics`, `wijken`, `megatower` (liften, verdiepingen 0–249 en B1–B25, opslaan en herladen) | geslaagd (megatower 2.081 s) |
+| `ovkaart` | in de batch een time-out van 30 s bij het openen van de kaart; apart opnieuw gedraaid geslaagd (10 echte voertuigen, 301 volgens dienstregeling) |
+
+Niet opnieuw gedraaid in deze ronde: de 31 browsertests van de andere werelden (Greenisland, Alpen, België, …).
+De gedeelde code die veranderde: `game.js` (opstappen, shader, botsingen), `lod.js` en `traffic.js` (treinlijnen alleen
+in Megatower City). In 16.2 slaagden die 31 tests nog. Een duurtest is niet gedaan.
 
 ## 7. Metingen
 
