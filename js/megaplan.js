@@ -9,6 +9,7 @@
 // Wat de kaart toont: de voertuigen van het verkeer rond de speler (echt, met rit en bezetting) en daarbuiten de
 // voertuigen volgens deze dienstregeling.
 import { periodOfHour, HEADWAY, DWELL, PERIOD_LABEL } from './service.js';
+import { TRAIN_LINES, plannedTrack } from './raillines.js';
 import { TRAM_X, TRAM_Z, TILES, avenueNS, avenueEW, zoneName, BUS_NS, BUS_EW, busLineNS, busLineEW } from './megacity.js';
 import { M2_STATIONS, M2_X, TRAM as GC_TRAM, HYPER, RAIL_Z as GC_RZ, PX0, PX1 } from './grandcentral.js';
 
@@ -71,7 +72,7 @@ export const LINES = [
   { id: 'M1', line: 'M1', mode: 'metro', color: '#2f6db5', stops: METRO },
   { id: 'M2', line: 'M2', mode: 'metro', color: '#9b59b6', stops: METRO2 },
   { id: 'HL', line: 'Hyperloop', mode: 'hyperloop', color: '#00bcd4', stops: HYPERLOOP },
-  { id: 'IC', line: 'IC', mode: 'trein', color: '#f1c40f', stops: RAIL },
+  ...TRAIN_LINES.map(T => ({ id: T.id, line: T.id, mode: 'trein', color: T.color, stops: RAIL, name: T.name })), // 16.2: Intercity en Sprinter
   ...tramLines(),
   ...busLines(),
 ];
@@ -85,13 +86,21 @@ function profile(L, dir, per) {
   const st = dir ? [...L.stops].reverse() : L.stops, cum = [0], dw = dwellOf(L, per);
   for (let i = 1; i < st.length; i++) cum.push(cum[i - 1] + Math.hypot(st[i].x - st[i - 1].x, st[i].z - st[i - 1].z) / speedOf(L) + (L.mode === 'trein' ? 0 : dw));
   // vaste verschuiving per lijn en richting (de trein zoals het vertrekbord van Centraal: :02 en :07 na het interval)
-  const h = headwayOf(L, per), off = L.mode === 'trein' ? (dir ? 420 : 120) : ((L.id.length * 37 + (dir ? h / 2 : 0)) % h);
+  const h = headwayOf(L, per), off = L.mode === 'trein' ? (TRAIN_LINES.find(T => T.id === L.id) || TRAIN_LINES[0]).off[dir ? 1 : 0] : ((L.id.length * 37 + (dir ? h / 2 : 0)) % h);
   return { st, cum, h, off, dw, run: (i) => Math.hypot(st[i + 1].x - st[i].x, st[i + 1].z - st[i].z) / speedOf(L) + (L.mode === 'trein' ? TRAIN_DWELL : 0) };
 }
 const dirName = (L, dir) => { const st = dir ? L.stops[0] : L.stops[L.stops.length - 1]; return L.mode === 'tram' || L.mode === 'bus' ? st.name.replace('Tramhalte ', '').replace('Halte ', '') + ` (${L.stops[0].x === L.stops[1].x ? (dir ? 'noord' : 'zuid') : (dir ? 'west' : 'oost')})` : st.name.replace('Metro ', '').replace('Station ', ''); };
 // perrons in Grand Central (TERRANOVA 16.1): oostwaartse treinen op sporen 1–11, westwaartse op 12–22 (het juiste spoor
 // wijst de treindienstleiding toe bij het binnenrijden); M1 zoals vroeger; hyperloop: perron 1 vertrek, 2 aankomst
-const perronOf = (L, dir) => L.mode === 'metro' ? (dir ? 2 : 1) : L.mode === 'trein' ? (dir ? '12–22' : '1–11') : L.mode === 'hyperloop' ? 1 : null;
+// 16.2: per vertrek een vast spoor (js/raillines.js); dep = vertrektijd in Grand Central (zonder tijd: de sporen van de lijn)
+const perronOf = (L, dir, dep) => {
+  if (L.mode !== 'trein') return L.mode === 'metro' ? (dir ? 2 : 1) : L.mode === 'hyperloop' ? 1 : null;
+  const T = TRAIN_LINES.find(q => q.id === L.id) || TRAIN_LINES[0], g = T.tracks[dir ? 1 : 0];
+  if (dep == null) return `${g[0]}–${g[g.length - 1]}`;
+  const per = periodOfHour(((dep / 3600) % 24 + 24) % 24), pr = profile(L, dir, per), at = dir ? pr.cum[pr.cum.length - 1] : 0;
+  return plannedTrack(L.id, dir, Math.round((dep - pr.off - at) / pr.h));
+};
+export const trainPerron = (id, dir, dep) => perronOf(LINES.find(L => L.id === id), dir, dep);
 
 // ---------- planner ----------
 // vaste graaf per periode (TERRANOVA 15): haltes en wandelburen (≤ 1,6 km) worden één keer berekend;
@@ -163,7 +172,7 @@ export function plan(from, to, hour, pref = 'snelste') {
     if (s.e.walk) { const last = legs[legs.length - 1]; if (last && last.mode === 'wandelen') { last.to = s.to.p; last.arr = s.arr; last.m += s.e.m; } else legs.push({ mode: 'wandelen', from: s.from.p, to: s.to.p, dep: s.dep0, arr: s.arr, m: s.e.m }); continue; }
     const L = s.e.q.L, last = legs[legs.length - 1];
     if (last && last.q === s.e.q && Math.abs(last.arr + s.e.q.pr.dw * (L.mode === 'trein' ? 0 : 1) - s.e.dep) < 1) { last.to = s.to.p; last.arr = s.arr; last.stops++; continue; }
-    legs.push({ mode: L.mode, line: L.line, q: s.e.q, from: s.from.p, to: s.to.p, dep: s.e.dep, arr: s.arr, stops: 1, dir: dirName(L, s.e.q.d), perron: perronOf(L, s.e.q.d), color: L.color });
+    legs.push({ mode: L.mode, line: L.line, q: s.e.q, from: s.from.p, to: s.to.p, dep: s.e.dep, arr: s.arr, stops: 1, dir: dirName(L, s.e.q.d), perron: perronOf(L, s.e.q.d, L.mode === 'trein' && s.from.p && /Grand Central/.test(s.from.p.name || '') ? s.e.dep : undefined), color: L.color });
   }
   const r = { legs: legs.filter(l => l.mode !== 'wandelen' || l.m > 15), arr: best[1], dep: t0, per, voorkeur: pref };
   for (const l of r.legs) delete l.q;
@@ -221,7 +230,7 @@ export function departures(stopName, hour, n = 6, pos = null) {
   for (const L of LINES) for (const d of [0, 1]) {
     const pr = profile(L, d, per), i = pr.st.findIndex(s => s.name === stopName && (!pos || Math.hypot(s.x - pos.x, s.z - pos.z) < 40)); if (i < 0 || i === pr.st.length - 1) continue;
     let dep = nextDep(t, pr.h, pr.off + pr.cum[i]);
-    for (let k = 0; k < 3; k++, dep += pr.h) rows.push({ t: dep, line: L.line, mode: L.mode, dir: dirName(L, d), perron: perronOf(L, d), color: L.color });
+    for (let k = 0; k < 3; k++, dep += pr.h) rows.push({ t: dep, line: L.line, mode: L.mode, dir: dirName(L, d), perron: perronOf(L, d, L.mode === 'trein' && /Grand Central/.test(stopName) ? dep : undefined), color: L.color });
   }
   return rows.sort((a, b) => a.t - b.t).slice(0, n).map(r => ({ ...r, hhmm: fmt(r.t) }));
 }
@@ -230,11 +239,14 @@ export const fmtTime = fmt;
 // vertrekbord in de stationshal van Megatower Grand Central: treinen, hyperloop, tram T5 en metro M2
 export function centraalBoard(hour) {
   const per = periodOfHour(hour), t = Math.round(hour * 3600), h = TRAIN_HEADWAY[per], rows = [];
-  let d = nextDep(t, h, 120);
-  for (let i = 0; i < 3; i++, d += h) rows.push(`${fmt(d)}  IC → Luchthaven  sporen 1–11 (${Math.round((Math.abs(RAIL[1].x - RAIL[0].x) / TRAIN_V + TRAIN_DWELL) / 60)} min)`);
+  for (const L of LINES.filter(q => q.mode === 'trein')) for (const dir of [0, 1]) {
+    const pr = profile(L, dir, per), at = dir ? pr.cum[pr.cum.length - 1] + TRAIN_DWELL : 0; let d = nextDep(t, pr.h, pr.off + at);
+    for (let i = 0; i < 2; i++, d += pr.h) rows.push([d, `${fmt(d)}  ${L.id} ${L.name} → ${dir ? 'Westkust (buiten de kaart)' : 'Luchthaven'}  spoor ${perronOf(L, dir, d - (dir ? TRAIN_DWELL : 0))}`]);
+  }
+  rows.sort((a, b) => a[0] - b[0]); for (let i = 0; i < rows.length; i++) rows[i] = rows[i][1];
   const hl = departures('Hyperloop Grand Central', hour, 2), t5 = departures('Tramstation Grand Central', hour, 2), m2 = departures('Metro Grand Central', hour, 2);
   for (const r of hl) rows.push(`${r.hhmm}  Hyperloop → Luchthaven  terminal (niveau 0)`);
   for (const r of t5) rows.push(`${r.hhmm}  T5 → ${r.dir}  tramstation (-1)`);
   for (const r of m2) rows.push(`${r.hhmm}  M2 → ${r.dir}  metro (-2)`);
-  return `🚆 Megatower Grand Central · vertrekken (${PERIOD_LABEL[per]})\n${rows.join('\n')}\nHet perronspoor wordt bij het binnenrijden toegewezen (vrij spoor). Metro M1: halte Megatower (± 900 m)`;
+  return `🚆 Megatower Grand Central · vertrekken (${PERIOD_LABEL[per]})\n${rows.join('\n')}\nSpoor volgens de dienstregeling; is het bezet, dan een ander spoor van de lijn (spoorwijziging). Metro M1: halte Megatower (± 900 m)`;
 }

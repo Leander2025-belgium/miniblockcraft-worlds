@@ -28,6 +28,7 @@ async function loadGreen() {
   return GREENW;
 }
 // Megatower City (stad + toren van 1.000 m)
+import { galleriaInterior } from './shopping.js';
 import { META as MEGA, PLACES as MEGA_PLACES, zoneName as megaZoneName, SPAWN as MEGA_SPAWN, groundAt as megaGround } from './megacity.js';
 import { PLACES as TOWER_PLACES, shellInside as towerInside, shellFill as towerShell, TOWER_TX, TOWER_TZ } from './megatower.js';
 import { applyA11y } from './a11y.js';
@@ -432,7 +433,7 @@ async function playMap(id, at) {
   let spawn = isMetro ? { ...PR.spawn } : isCity ? SPAWN : spawnFor(map);
   if (at) { spawn = { x: at.x, y: (isMetro && PR.groundAt ? PR.groundAt(at.x, at.z) + 40 : map.ground + 90 + (isBE ? 80 : 0)), z: at.z, yaw: 0, pitch: -0.15, fly: true }; delete meta.player; }
   rememberLast('map', id, meta.name);
-  const interiorFor = map.id === MEGA.id ? (tx, tz) => (tx === TOWER_TX && tz === TOWER_TZ ? { x0: 16, z0: 16, x1: 112, z1: 112, fill: towerShell, inside: towerInside } : null) : null;
+  const interiorFor = map.id === MEGA.id ? (tx, tz) => (tx === TOWER_TX && tz === TOWER_TZ ? { x0: 16, z0: 16, x1: 112, z1: 112, fill: towerShell, inside: towerInside } : galleriaInterior(tx, tz)) : null;
   // TERRANOVA 16.1: bewerkte stukken van Megatower City (vóór de vernieuwing) desgewenst vernieuwen, met back-up
   { const box = $('#mig-box'); if (box) { box.hidden = map.id !== 'megatower'; const list = $('#mig-list'), btn = $('#mig-scan');
     if (btn && !btn.dataset.bound) { btn.dataset.bound = '1'; btn.addEventListener('click', async () => {

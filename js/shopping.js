@@ -10,7 +10,8 @@
 //                   metro M2 (station Galleria) rechtstreeks in het atrium.
 // Alles deterministisch en zonder three.js (de worker gebruikt het, js/megacity.js).
 import { B } from './blocks.js';
-import { planRow, shopBlock, SHOP_KINDS } from './shops.js';
+import { planRow, shopBlock, SHOP_KINDS, CITY_NAMES } from './shops.js';
+import './grandcentral.js'; // eerst de stationshal: vaste volgorde van de namen
 
 const G = 120, T = 128;
 const h = (a, b, c) => { let x = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263) + Math.imul(c | 0, 1442695041) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
@@ -19,7 +20,7 @@ const h = (a, b, c) => { let x = Math.imul(a | 0, 374761393) + Math.imul(b | 0, 
 export const BLV = { tx: 40, rows: [[30, 38], [42, 45]], x0: 40 * T, west: [14, 43], street: [44, 83], east: [84, 113] };
 export const isBoulevard = (tx, tz) => tx === BLV.tx && BLV.rows.some(([a, b]) => tz >= a && tz <= b);
 const BLV_KINDS = ['kleding', 'cafe', 'schoenen', 'elektronica', 'bakker', 'boek', 'restaurant', 'parfum', 'speelgoed', 'juwelier', 'sport', 'chocolade', 'telefoon', 'fastfood', 'cadeau', 'meubel', 'kleding', 'supermarkt', 'warenhuis', 'apotheek', 'cafe', 'restaurant'];
-const used = new Set(), ROWS = new Map();
+const used = CITY_NAMES, ROWS = new Map();
 function blvRow(tz, side) {
   const k = tz * 2 + side; let r = ROWS.get(k); if (r) return r;
   const rot = (tz * 5 + side * 11) % BLV_KINDS.length, kinds = BLV_KINDS.slice(rot).concat(BLV_KINDS.slice(0, rot));
@@ -111,7 +112,7 @@ const GAL_KINDS = [
   ['meubel', 'kleding', 'restaurant', 'juwelier', 'cafe', 'elektronica', 'kleding', 'cadeau', 'restaurant', 'toiletten'],
 ];
 export const levelY = (L) => G - 1 + L * GAL.LH;                    // vloerrij van niveau L (0..4); je staat op +1
-const GROWS = new Map(), gused = new Set();
+const GROWS = new Map(), gused = CITY_NAMES;
 // vier rijen per niveau: noord (z klein), zuid, west, oost; de noord- en zuidrij lopen over de volle breedte
 function galRow(L, side) {
   const k = L * 4 + side; let r = GROWS.get(k); if (r) return r;
@@ -119,6 +120,9 @@ function galRow(L, side) {
   r = planRow(len, kinds, 9100 + k, gused).filter(S => !(S.u0 <= len / 2 && S.u0 + S.w > len / 2 - 5)); // ingang/doorgang in het midden van elke zijde
   GROWS.set(k, r); return r;
 }
+// 16.2: alle rijen meteen, in een vaste volgorde (anders hangt de naam af van welke tegel eerst laadt)
+for (const [a, b] of BLV.rows) for (let tz = a; tz <= b; tz++) for (let sd = 0; sd < 2; sd++) blvRow(tz, sd);
+for (let L = 0; L < GAL.levels; L++) for (let sd = 0; sd < 4; sd++) galRow(L, sd);
 export function galleriaShops() { const out = []; for (let L = 0; L < GAL.levels; L++) for (let s = 0; s < 4; s++) for (const S of galRow(L, s)) out.push({ ...S, level: L, side: s }); return out; }
 // plaats in het centrum: afstand tot de gevel (dd), zijde, positie langs de zijde (u) en diepte (v, 0 = gevel)
 function galLocal(x, z) {
@@ -289,4 +293,18 @@ export function shoppingPlace(x, y, z) {
   }
   if (isBoulevard(tx, tz)) { const S = boulevardShopAt(x, z); return 'Grand Boulevard' + (S && y < G + 4 ? ' · ' + S.name + ' (' + S.soort.toLowerCase() + ')' : ''); }
   return null;
+}
+
+// 16.2: de Galleria van ver als schil (js/game.js, zoals de Megatower): binnen de buitenmuur telt alles als verlichte
+// ruimte, de vijf verdiepingen worden pas opgebouwd als je er binnen 36 m bent. Per tegel het deel van het gebouw
+// (alleen hele chunks van 16 m); ondergronds (kelder, metro) blijft alles zoals het is.
+export function galleriaInterior(tx, tz) {
+  if (tx < GAL.tx0 || tx > GAL.tx1 || tz < GAL.tz0 || tz > GAL.tz1) return null;
+  const ox = tx * T, oz = tz * T, a = (v0, o) => Math.max(0, Math.min(T, v0 - o));
+  const x0 = Math.ceil(a(GAL.x0 + 2, ox) / 16) * 16, x1 = Math.floor(a(GAL.x0 + GAL.N - 2, ox) / 16) * 16;
+  const z0 = Math.ceil(a(GAL.z0 + 2, oz) / 16) * 16, z1 = Math.floor(a(GAL.z0 + GAL.N - 2, oz) / 16) * 16;
+  if (x1 <= x0 || z1 <= z0) return null;
+  const top = levelY(GAL.levels) - 1;                             // onder het dak
+  const inside = (lx, wy, lz) => { const x = ox + lx, z = oz + lz; return x > GAL.x0 && x < GAL.x0 + GAL.N - 1 && z > GAL.z0 && z < GAL.z0 + GAL.N - 1 && wy >= G && wy < top; };
+  return { x0, z0, x1, z1, inside, fill: (lx, wy, lz, b) => (inside(lx, wy, lz) ? B.ROOM_FILL : 0) };
 }

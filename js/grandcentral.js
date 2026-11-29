@@ -9,7 +9,7 @@
 //   -2  G-26  metrostation met 6 sporen aan 3 eilandperrons (nieuwe metrolijn M2 noord–zuid onder de laan x = 5376)
 // Alles is deterministisch en zonder three.js (wordt in de worker gebruikt, js/megacity.js).
 import { B } from './blocks.js';
-import { planRow, shopBlock } from './shops.js';
+import { planRow, shopBlock, CITY_NAMES } from './shops.js';
 
 export const G = 120, T = 128, RAIL_Z = 47 * T, DECK = G + 8;
 export const NAME = 'Megatower Grand Central';
@@ -39,7 +39,7 @@ const platAt = (o) => PLATFORMS.find(P => o >= P.o0 && o <= P.o1);
 export const HALL = { x0: 5104, x1: 5264, o0: -96, o1: 96, floor: G + 16 };    // vloerrij; je staat op G+17
 const LIFT_X = 5140, ESC_X = 5150, STAIR_X = 5160;                         // per perron: lift, roltrap naar de hal, trap naar de straat
 const SHED = { o0: -90, o1: 91 };
-const ENTR = { x0: 5134, x1: 5233, z0: 5903, z1: 5919 };                    // noordingang (monumentale glasgevel aan z = 5903)
+export const ENTR = { x0: 5134, x1: 5233, z0: 5903, z1: 5919 };                    // noordingang (monumentale glasgevel aan z = 5903)
 // ---------- tram (-1) ----------
 export const TRAM_Z0 = 46 * T;                                             // laan z = 5888
 export const TRAM = { u0: 4700, r0: 4750, r1: 4850, f0: 4980, p0: 5040, p1: 5200, f1: 5260, e0: 5262, e1: 5362, u1: 5362, row: G - 10 };
@@ -100,7 +100,7 @@ export function hyperPath() {
 }
 
 // ---------- winkels en horeca in de stationshal (twee rijen langs de oost- en westwand) ----------
-const used = new Set();
+const used = CITY_NAMES;
 export const HALL_SHOPS = {
   west: planRow(HALL.o1 - HALL.o0 - 1, ['supermarkt', 'bakker', 'cafe', 'kleding', 'boek', 'restaurant', 'loket', 'toiletten', 'elektronica', 'fastfood', 'kluizen', 'apotheek'], 4401, used),
   east: planRow(HALL.o1 - HALL.o0 - 1, ['restaurant', 'cafe', 'kleding', 'telefoon', 'chocolade', 'kluizen', 'toiletten', 'cadeau', 'fastfood', 'parfum', 'cafe'], 4402, used),

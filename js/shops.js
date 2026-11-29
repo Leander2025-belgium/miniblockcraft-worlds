@@ -34,6 +34,27 @@ export const SHOP_KINDS = {
   kluizen: { soort: 'Bagagekluizen', namen: ['Bagagekluizen'], kleur: B.METAL, vloer: B.TILE, dienst: true },
   loket: { soort: 'Ticketloketten', namen: ['Ticketloketten'], kleur: B.PAINT_BLUE, vloer: B.TILE, dienst: true },
 };
+// 16.2: unieke fictieve namen in de hele stad. Eerst de vaste namen van de soort, daarna samengestelde namen
+// (voorvoegsel + stam van de soort), in een vaste volgorde: dezelfde winkel heeft altijd dezelfde naam.
+// Diensten (toiletten, kluizen, loketten) mogen dezelfde naam dragen.
+const PRE = ['Aster', 'Kobalt', 'Saffier', 'Merel', 'Linde', 'Esdoorn', 'Zilverlijn', 'Koperen', 'Amber', 'Iris', 'Zeno', 'Polder', 'Havenlicht', 'Torenzicht',
+  'Noorderzon', 'Zuiderwind', 'Ooster', 'Westerkim', 'Orion', 'Luma', 'Vire', 'Terra', 'Nova', 'Kristal', 'Duinroos', 'Klaproos', 'Waterlelie', 'Eikenhof',
+  'Bellevue', 'Sterrenwacht', 'Morgenrood', 'Avondrood', 'Hemelsblauw', 'Parelgrijs', 'Goudvink', 'IJsvogel', 'Kraanvogel', 'Zwaluw', 'Vlinder', 'Lantaarn'];
+const STAM = { kleding: ['Mode', 'Boutique', 'Kledij', 'Atelier', 'Stoffen'], schoenen: ['Schoenen', 'Voetwerk', 'Stap'], elektronica: ['Elektro', 'Tech', 'Digitaal'],
+  telefoon: ['Mobiel', 'Connect', 'Telecom'], supermarkt: ['Markt', 'Versmarkt', 'Kruidenier'], boek: ['Boeken', 'Leeshuis', 'Bladwijzer'], speelgoed: ['Speelgoed', 'Speelhuis', 'Toverkist'],
+  sport: ['Sport', 'Fit', 'Outdoor'], meubel: ['Wonen', 'Interieur', 'Meubelhuis'], parfum: ['Parfum', 'Geurhuis', 'Beauty'], bakker: ['Bakkerij', 'Broodhuis', 'Patisserie'],
+  chocolade: ['Chocolaterie', 'Pralines', 'Cacao'], juwelier: ['Juwelen', 'Goudsmid', 'Horloges'], warenhuis: ['Warenhuis', 'Magazijn', 'Galerie'], cadeau: ['Cadeaus', 'Geschenken', 'Souvenirs'],
+  apotheek: ['Apotheek', 'Drogisterij'], restaurant: ['Brasserie', 'Bistro', 'Trattoria', 'Eethuis', 'Grill'], cafe: ['Koffiehuis', 'Café', 'Theesalon', 'Espressobar'], fastfood: ['Burgers', 'Frituur', 'Pizzeria', 'Wraps'] };
+export function uniqueName(kind, r, used) {
+  const K = SHOP_KINDS[kind], names = K.namen;
+  if (K.dienst || !used) return names[r % names.length];
+  for (let t = 0; t < names.length; t++) { const n = names[(r + t) % names.length]; if (!used.has(n)) { used.add(n); return n; } }
+  const st = STAM[kind] || [K.soort], N = PRE.length * st.length;
+  for (let t = 0; t < N; t++) { const j = (r + t * 7) % N, n = `${PRE[j % PRE.length]} ${st[Math.floor(j / PRE.length)]}`; if (!used.has(n)) { used.add(n); return n; } }
+  for (let t = 2; ; t++) { const n = `${names[r % names.length]} ${t}`; if (!used.has(n)) { used.add(n); return n; } } // pas na ± 40 × 3 namen per soort
+}
+// één verzameling voor de hele stad (stationshal, boulevard, Galleria); vult in een vaste volgorde bij het laden
+export const CITY_NAMES = new Set();
 // een rij winkels voor een strook van `len` cellen: breedtes 8..16 (groot voor supermarkt/warenhuis/restaurant)
 const WIDTH = { supermarkt: 20, warenhuis: 24, restaurant: 14, meubel: 16, speelgoed: 12, sport: 12, kleding: 10, elektronica: 12, fastfood: 10, cafe: 10 };
 export function planRow(len, kinds, seed, used) {
@@ -42,10 +63,7 @@ export function planRow(len, kinds, seed, used) {
     const kind = kinds[i % kinds.length], w = Math.min(len - u, WIDTH[kind] || 8);
     if (w < 6) break;
     const K = SHOP_KINDS[kind], names = K.namen;
-    let n = Math.floor(h(seed, i, 7) * names.length), name = names[n];
-    for (let t = 0; used && used.has(name) && t < names.length; t++) name = names[(n + t + 1) % names.length];
-    if (used && used.has(name) && !K.dienst) name = name + ' ' + (2 + Math.floor(h(seed, i, 9) * 7)); // tweede vestiging
-    used && used.add(name);
+    const name = uniqueName(kind, Math.floor(h(seed, i, 7) * 1e6), used);
     out.push({ kind, name, soort: K.soort, u0: u, w, seed: seed * 31 + i });
     u += w; i++;
   }

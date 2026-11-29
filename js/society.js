@@ -102,7 +102,7 @@ export class Society {
     const k = (h - s.van) / Math.max(1e-6, s.tot - s.van);
     return { act: 'onderweg', x: s.at.x + (s.naar.x - s.at.x) * k, z: s.at.z + (s.naar.z - s.at.z) * k, van: s.at, naar: s.naar, doel: this.purpose(pl, s), tot: s.tot };
   }
-  purpose(pl, s) { let i = pl.indexOf(s); if (i < 0) i = pl.findIndex(x => x.act === s.act && Math.abs(x.van - s.van) < 1e-6); const nxt = i < 0 ? null : pl[i + 1]; return nxt ? ({ werk: 'naar het werk', school: 'naar school', winkelen: 'boodschappen doen', 'vrije tijd': 'vrije tijd', thuis: 'naar huis', slapen: 'naar huis' }[nxt.act] || 'onderweg') : 'naar huis'; }
+  purpose(pl, s) { let i = pl.indexOf(s); if (i < 0) i = pl.findIndex(x => x.act === s.act && Math.abs(x.van - s.van) < 1e-6); const nxt = i < 0 ? null : pl[i + 1]; if (nxt && nxt.act === 'winkelen' && nxt.at && nxt.at.name) return (nxt.at.soort && /Restaurant|Café|Snelbuffet/.test(nxt.at.soort) ? 'eten bij ' : 'winkelen bij ') + nxt.at.name; return nxt ? ({ werk: 'naar het werk', school: 'naar school', winkelen: 'boodschappen doen', 'vrije tijd': 'vrije tijd', thuis: 'naar huis', slapen: 'naar huis' }[nxt.act] || 'onderweg') : 'naar huis'; }
   // telling per activiteit op een uur
   census(hour, dow) { const c = Object.fromEntries(ACTS.map(a => [a, 0])); for (const p of this.people) c[this.state(p, hour, dow).act]++; return c; }
   // verloop over een dag (per half uur): hoeveel mensen onderweg
@@ -173,6 +173,9 @@ export function megaPlaces(M) {
     else if (t === 'hall' || t === 'tanks' || t === 'warehouse') P.industrie.push({ x, z });
     else if (t === 'plaza' || t === 'green') P.vrij.push({ x, z });
   }
+  // 16.2: de winkels met een naam (boulevard, Galleria, stationshal) zijn ook winkelplekken; ze krijgen meer gewicht
+  // doordat ze in de lijst staan naast de naamloze winkelpercelen (de keuze is 'dichtbij een beetje waarschijnlijker')
+  if (M.shopPlaces) for (const [n, soort, x, z] of M.shopPlaces()) P.winkel.push({ x, z, name: n, soort });
   for (const [n, x, z] of M.PLACES || []) { if (/Ziekenhuis/.test(n)) P.ziekenhuis.push({ x, z, name: n }); if (/Winkelcentrum/.test(n)) P.winkel.push({ x, z, name: n }); if (/Park|Stadion/.test(n)) P.vrij.push({ x, z, name: n }); }
   return P;
 }
