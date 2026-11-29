@@ -2,6 +2,7 @@
 // De paden van alle geladen tegels worden aan elkaar gekoppeld: voertuigen rijden over tegelgrenzen,
 // slaan af op kruispunten, houden afstand, bussen stoppen aan haltes, trams en treinen aan perrons.
 // Trams en treinen bestaan alleen waar er echt sporen liggen.
+import { TRAIN_LINES, trainLine, plannedTrack, trackDir, lineOfTrack } from './raillines.js';
 import * as THREE from 'three';
 import { Trips } from './ovtrips.js';
 import { METRO_LEAVES, buildModels, CAR_COLORS, BUS_COLORS, TRAM_COLORS, METRO_COLORS, SHIRTS, PANTS, SKIN, HAIR } from './vehicles.js';
@@ -62,6 +63,7 @@ function at(e, d, out) {
 export class Network {
   constructor() { this.edges = new Map(); this.sig = ''; this.stops = []; this.len = { road: 0, walk: 0, tram: 0, rail: 0, major: 0 }; }
   build(tiles, T) {
+    this.ver = (this.ver || 0) + 1; // 16.2: telt elke opbouw (o.a. voor de uitrijseinen)
     const edges = new Map(), stops = [], signals = [];
     for (const t of tiles.values()) {
       if (!t.paths) continue;
@@ -408,12 +410,42 @@ export class Traffic {
       const last = this.gcLast || (this.gcLast = new Map());
       free.sort((p, q) => (last.get(p.e.trk) || -1) - (last.get(q.e.trk) || -1) || (p.e.trk - q.e.trk));
       pick = free[0];
+      // 16.2: treinen hebben een gepland perronspoor (js/raillines.js); eerst dat, dan een ander spoor van de lijn
+      if (a.kind === 'train' && th.some(o => o.e.trk >= 1 && o.e.trk <= 22)) {
+        const St = this.gcStats || (this.gcStats = { gepland: 0, opGepland: 0, andereLijnspoor: 0, anderSpoor: 0 });
+        if (a.gcPlan == null) { const dir = trackDir(th.find(o => o.e.trk >= 1 && o.e.trk <= 22).e.trk), seq = this.gcSeq || (this.gcSeq = {}), k = (a.line || 'IC') + dir; a.gcPlan = plannedTrack(a.line || 'IC', dir, seq[k] = (seq[k] ?? -1) + 1); St.gepland++; }
+        const own = trainLine(a.line || 'IC').tracks[trackDir(a.gcPlan)];
+        pick = free.find(o => o.e.trk === a.gcPlan) || free.find(o => own.includes(o.e.trk)) || pick;
+        if (pick.e.trk === a.gcPlan) St.opGepland++; else if (own.includes(pick.e.trk)) St.andereLijnspoor++; else St.anderSpoor++;
+        a.gcSpoorwijziging = pick.e.trk !== a.gcPlan;
+      }
       if (a.gcTrk && res.get(a.gcTrk) === a) res.delete(a.gcTrk);
       res.set(pick.e.trk, a); a.gcTrk = pick.e.trk; last.set(pick.e.trk, (this.clock || 0) + Math.random() * 0.01);
       (this.gcUsed || (this.gcUsed = new Set())).add(pick.e.trk);
     }
     this.gcLockMap().set(id, a);
     return pick;
+  }
+  // 16.2: uitrijseinen (lijst bij elke opbouw van het net vernieuwd) en hun stand uit de treindienstleiding
+  gcSignals() {
+    if (!this.net) return [];
+    const sigKey = this.net.ver + ':' + this.net.edges.size;
+    if (!this.gcSigs || this.gcSigsKey !== sigKey) {
+      this.gcSigsKey = sigKey; this.gcSigs = []; const seenTrk = new Set();
+      for (const e of this.net.edges.values()) {
+        if (!e.trk || !e.gc || e.len < 8) continue;
+        const dir0 = this.runDir(e), nx0 = e.next && e.next[dir0 > 0 ? 1 : 0]; if (!nx0 || !nx0.some(n => n.e.throat) || seenTrk.has(e.trk)) continue; seenTrk.add(e.trk); // alleen het stuk vóór de uitrijwisselstraat
+        const tmp = {}, dir = dir0, d = dir > 0 ? e.len - 4 : 4; at(e, d, tmp); const tl = Math.hypot(tmp.tx, tmp.tz) || 1, nx = -tmp.tz / tl * dir, nz = tmp.tx / tl * dir;
+        this.gcSigs.push({ e, trk: e.trk, x: tmp.x + nx * 2.1, y: tmp.y, z: tmp.z + nz * 2.1 });
+      }
+    }
+    return this.gcSigs;
+  }
+  gcSignalStates() {
+    const S = this.gcSignals(), occ = new Map();
+    for (const a of this.agents) if (!a.dead && a.route[0] && a.route[0].e.trk) occ.set(a.route[0].e, a);
+    for (const g of S) { const a = occ.get(g.e); g.state = a && a.gcPick ? 'groen' : 'rood'; }
+    return S;
   }
   // aan welke kant ligt het perron? (de deuren gaan alleen daar open) — gemeten in de blokken naast het voertuig
   platformSide(a) {
@@ -464,7 +496,8 @@ export class Traffic {
         : kind === 'train' ? 0xffffff : 0, phase: Math.random() * 10 };
     if (kind === 'train') a.color = a.ice ? 0xf4f4f2 : 0xc8102e;
     if (kind === 'bus' && e.line && e.line[0] === 'B') a.line = e.line;
-    if ((kind === 'tram' || kind === 'train') && e.line) a.line = e.line; // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
+    if ((kind === 'tram' || kind === 'train') && e.line) a.line = e.line;
+    if (kind === 'train' && (!e.line || e.line === 'IC')) { a.line = e.trk >= 1 && e.trk <= 22 ? lineOfTrack(e.trk) : Math.random() < TRAIN_LINES[0].share ? 'IC' : 'S1'; if (a.line === 'S1') a.color = 0x2e86de; if (e.trk >= 1 && e.trk <= 22) a.gcPlan = e.trk; } // 16.2: Intercity of Sprinter // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
     if (kind === 'metro') { a.line = e.line || ('M' + (1 + Math.floor(rr * 6))); let h = 0; for (const ch of a.line) h = (h * 31 + ch.charCodeAt(0)) >>> 0; a.color = METRO_COLORS[h % METRO_COLORS.length]; }
     if (kind === 'walk') {
       a.shirt = SHIRTS[Math.floor(Math.random() * SHIRTS.length)]; a.pants = PANTS[Math.floor(Math.random() * PANTS.length)];
@@ -1129,6 +1162,29 @@ export class Traffic {
         }
       }
       this.sigMesh.count = n; this.sigMesh.instanceMatrix.needsUpdate = true; this.sigMesh.instanceColor.needsUpdate = true;
+    }
+    // 16.2: uitrijseinen per perronspoor in Grand Central (trein, tram, metro): rood, groen zodra de treindienstleiding
+    // de wisselstraat voor het voertuig op dat spoor heeft vrijgegeven (het rijdt pas dan weg; zie gcPickNext)
+    this.gcSignals();
+    if (this.gcSigs.length) {
+      if (!this.gcSigMesh) {
+        this.gcSigMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), 120);
+        this.gcSigMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120 * 3), 3); this.gcSigMesh.frustumCulled = false; this.group.add(this.gcSigMesh);
+        this.gcPoleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 3.2, 0.16).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: 0x333a40 }), 60); this.gcPoleMesh.frustumCulled = false; this.group.add(this.gcPoleMesh);
+      }
+      this.gcSignalStates();
+      let n = 0, np = 0;
+      for (const g of this.gcSigs) {
+        const green = g.state === 'groen';
+        if (np >= 60 || Math.hypot(g.x - player.x, g.z - player.z) > 300) continue;
+        this.q.identity(); this.s.set(1, 1, 1);
+        this.v.set(g.x, g.y, g.z); this.gcPoleMesh.setMatrixAt(np++, this.m4.compose(this.v, this.q, this.s));
+        for (const [dy, on, col] of [[3.0, !green, 0xff2a2a], [2.6, green, 0x22e04a]]) {
+          this.v.set(g.x, g.y + dy, g.z); this.gcSigMesh.setMatrixAt(n, this.m4.compose(this.v, this.q, this.s));
+          this.gcSigMesh.setColorAt(n++, this.c.setHex(on ? col : 0x1a1a1a));
+        }
+      }
+      this.gcSigMesh.count = n; this.gcPoleMesh.count = np; this.gcSigMesh.instanceMatrix.needsUpdate = true; this.gcSigMesh.instanceColor.needsUpdate = true; this.gcPoleMesh.instanceMatrix.needsUpdate = true;
     }
     // vrij bestuurde en geparkeerde voertuigen
     this.parked = this.parked.filter(c => c.driving || Math.hypot(c.x - player.x, c.z - player.z) < RANGE + 200);
