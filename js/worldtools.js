@@ -52,6 +52,8 @@ export function roadCells(a, b, get) {
     const d = c.d, y = c.y;
     let blk = B.ASPHALT;
     if (d > 3.6) blk = B.SIDEWALK;
+    // 17.0: een weg kruisen maakt een kruispunt: geen stoep dwars over de rijbaan van een bestaande weg
+    if (blk === B.SIDEWALK && get) { const was = get(c.x, y, c.z); if (was === B.ASPHALT || was === B.LINE_WHITE) blk = B.ASPHALT; }
     else if (d < 0.5 && Math.floor(c.s / 3) % 2 === 0) blk = B.LINE_WHITE; // onderbroken middenstreep
     out.push([c.x, y, c.z, blk]);
     clearAbove(c, y, 5, out); support(get, c, y, out, 30);

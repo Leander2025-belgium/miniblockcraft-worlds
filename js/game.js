@@ -573,6 +573,8 @@ export class Game {
     if (this.lod) this.lod.dispose();
     this.lod = new FarView(this.scene, spec);
     if (this.traffic) this.traffic.dispose();
+    // 17.0: zelfgebouwde wegen in het verkeer (eerst de lege bouwwereld; js/builtroads.js)
+    this.builtRoads = null; if (spec.bouwwereld) import('./builtroads.js').then((m) => { if (this.tiled && this.tiled.spec === spec) this.builtRoads = new m.BuiltRoads(this, { y0: spec.ground - 4, y1: spec.ground + 40 }); }).catch((e) => console.error(e));
     this.traffic = new Traffic(this.scene, spec.ground); { const w = this.world; this.traffic.solidAt = (x, y, z) => w.solidAt(x, y, z); } if (spec.megatower) { this.traffic.busLinesOnly = true; const tr = this.traffic; import('./megacity.js').then((m) => { tr.busDepot = m.BUS_DEPOT; }).catch((e) => console.error(e)); } // Megatower City: bussen rijden op vaste lijnen (js/megacity.js BUS_NS/BUS_EW) // perronkant voor de deuren
     this.ships?.dispose(); this.ships = new Ships(this); this.aboard = null;
     this.airports?.dispose(); this.airports = new Airports(this);
@@ -918,6 +920,7 @@ export class Game {
         this.trafficDirty = true;
         w.src = src;
         W.tiles.set(k, src);
+        this.builtRoads?.dirty.add(tx + ',' + tz); // 17.0: zelfgebouwde wegen in deze tegel zoeken
         this.addSource(src);
       }).catch((err) => {
         td.failed.set(k, performance.now() + 15000);
@@ -1197,6 +1200,7 @@ export class Game {
     if (this.lod && this.lod.mat.uniforms.time) { this.lod.mat.uniforms.time.value = this.clock; this.lod.mat.uniforms.occ.value = occOfHour(this.settings.hour ?? 12); }
     if (this.lod) this.lod.update(env, this.settings.lod, this.world.tiles, p.pos.x, p.pos.z, this.lodNear ? this.settings.lod : 0);
     if (this.traffic && this.settings.traffic !== false) {
+      if (this.builtRoads) this.builtRoads.update(dt);
       if (this.trafficDirty) { this.trafficDirty = false; this.traffic.rebuild(this.world.tiles, p.pos); }
       this.traffic.update(dt, p.pos, env.day, this.settings.hour);
       this.updateBusPax(dt, env.day);
