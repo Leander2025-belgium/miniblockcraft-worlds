@@ -450,7 +450,12 @@ function facade(F) {
     const k = ring(ci, cj);
     if (k !== F.p.a || F.m(ci, cj)) continue;
     const along = Math.abs(ci) > Math.abs(cj) ? cj : ci;
-    if ((along + 100) % 4 === 0 && inPlate(ci, cj, F.p.a + 1, F.p.r)) for (let l = 0; l < 4; l++) F.set(ci, cj, l, f >= 246 && l === 3 ? B.LAMP : (along + 100) % 8 === 0 ? B.FACADE_LED : B.PANEL_WHITE);
+    // TERRANOVA 17.0: dichtere vinnen in de bovenste tien verdiepingen en om de vijf verdiepingen een lichtband rond de kroon
+    const step = f >= 240 ? 2 : 4, band = f % 5 === 0;
+    if (((along + 100) % step === 0 || band) && inPlate(ci, cj, F.p.a + 1, F.p.r)) for (let l = 0; l < 4; l++) {
+      if (band && (along + 100) % step !== 0) { if (l === 3) F.set(ci, cj, l, B.FACADE_LED); continue; }
+      F.set(ci, cj, l, f >= 246 && l === 3 ? B.LAMP : band && l === 3 ? B.FACADE_LED : (along + 100) % 8 === 0 ? B.FACADE_LED : B.PANEL_WHITE);
+    }
   }
 }
 
@@ -966,6 +971,9 @@ P.top = (F) => {
   if (f === 249) { areaRoom(F, 'Liftmachinekamer', 15, 47); for (let s = 0; s < 4; s++) for (let t = -12; t < 12; t += 3) { const [ci, cj] = sideToC(s, t, 16); F.set(ci, cj, 1, B.GENERATOR); F.set(ci, cj, 2, B.METAL); } return; }
   if (f === 248) {
     areaRoom(F, 'Observatieplatform 992 m (hoogste publieke verdieping)', 15, 47);
+    // TERRANOVA 17.0: glazen uitkijkrand (glazen vloer langs de gevel), banken en verrekijkers met uitzicht
+    for (let cj = -HALF; cj < HALF; cj++) for (let ci = -HALF; ci < HALF; ci++) { const k = ring(ci, cj); if (k >= F.p.a - 3 && k <= F.p.a - 2 && F.m(ci, cj) === 2 && !F.get(ci, cj, 1)) F.set(ci, cj, 0, B.GLASS); }
+    for (let s = 0; s < 4; s++) for (let t = -12; t < 12; t += 8) { const [ci, cj] = sideToC(s, t, F.p.a - 4); if (F.m(ci, cj) === 2 && !F.get(ci, cj, 1)) F.set(ci, cj, 1, B.BENCH); const [a, b] = sideToC(s, t + 3, F.p.a - 4); if (F.m(a, b) === 2 && !F.get(a, b, 1)) { F.set(a, b, 1, B.POST); F.set(a, b, 2, B.METAL); } }
     for (let s = 0; s < 4; s++) { for (let t = -10; t < 10; t += 5) { const [ci, cj] = sideToC(s, t, F.p.a - 3); F.set(ci, cj, 1, B.METAL); F.set(ci, cj, 2, B.SIGN); } const [ci, cj] = sideToC(s, 0, 17); F.set(ci, cj, 2, B.SIGN); }
     return;
   }
