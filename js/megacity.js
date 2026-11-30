@@ -1335,6 +1335,7 @@ export { floorY, lotDesc };
 // 16.2: alle winkels en horecazaken met een naam (boulevard, Galleria, stationshal) als bestemming voor de bewoners
 // (js/society.js): [naam, x, z] met x, z bij de ingang op straatniveau (voor de Galleria en de hal: de dichtste ingang)
 let SHOPS_CACHE = null;
+export const GC_HALL_CENTER = { x: (GC_HALL.x0 + GC_HALL.x1) / 2, z: RAIL_Z }; // 17.0: werkplek van de stationsmedewerkers (js/society.js)
 export function shopPlaces() {
   if (SHOPS_CACHE) return SHOPS_CACHE;
   const out = [], gx = GAL.x0 + GAL.N / 2, gz = GAL.z0 + GAL.N / 2;

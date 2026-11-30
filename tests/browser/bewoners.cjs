@@ -60,7 +60,7 @@ const THREE_PATH = process.env.THREE_PATH || path.join(__dirname, '../../node_mo
     && M.drukte['8u'] > 2 * M.drukte['3u'] && M.drukte['17u30'] > 2 * M.drukte['3u']
     && Object.keys(M.jobs).length >= 8
     && R.reizigers.bewoners >= 2 && new Set(R.reizigers.voorbeelden.map(v => v.naam)).size === R.reizigers.voorbeelden.length && R.reizigers.voorbeelden.every(v => v.naam && v.beroep && v.doel && v.klopt && v.doel === v.verwacht && v.afstandTotPlek < 450)
-    && R.scherm.zichtbaar && R.scherm.balken === 7 && R.scherm.personen >= 6 && R.scherm.zaterdag.dag === 6 && R.scherm.zaterdag.tekst;
+    && R.scherm.zichtbaar && R.scherm.balken === 8 && /* 17.0: activiteit 'lunch' erbij */ R.scherm.personen >= 6 && R.scherm.zaterdag.dag === 6 && R.scherm.zaterdag.tekst;
   console.log('alles goed:', ok);
   console.log('fouten:', errs.length ? errs.slice(0, 5).join(' | ') : 'geen');
   await b.close(); process.exit(ok && !errs.length ? 0 : 1);

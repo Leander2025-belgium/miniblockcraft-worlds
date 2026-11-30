@@ -56,6 +56,15 @@ ok(nu > 100 && vandaag > 1000 && galBezoek > 0, 'te weinig winkelbezoek: ' + JSO
   ok(mealRush(12.8) > mealRush(16) && mealRush(19.3) > mealRush(10), 'drukte volgt de maaltijden niet');
   const c = new Uint16Array(400); let fout = 0; for (const s of D.seats.slice(0, 40)) { c.fill(0); gcUpper(Math.floor(s.x), Math.floor(s.z), c); if (c[s.y] !== B.CHAIR) fout++; }
   ok(fout === 0, `${fout} klanten zitten niet op een stoel`); }
+// relaties (fase 9): gezinnen met dezelfde familienaam die in het weekend samen op stap gaan, collega's die samen lunchen,
+// stationsmedewerkers in Grand Central
+{ const fam = S.people.filter(p => p.famR !== undefined && (!p.shift || !p.weekendWerk));
+  let samen = 0, getest = 0; for (const p of fam.slice(0, 200)) { const head = S.people.find(q => q.gezin === p.gezin && q.famR === undefined); if (!head || (head.shift && head.weekendWerk)) continue; const a = S.plan(p, 6).find(q => q.act === 'vrije tijd'), b2 = S.plan(head, 6).find(q => q.act === 'vrije tijd'); if (!a || !b2) continue; getest++; if (a.at === b2.at && Math.abs(a.van - b2.van) < 1e-6 && p.naam.split(' ').slice(1).join(' ') === head.naam.split(' ').slice(1).join(' ')) samen++; }
+  const lunchers = S.people.filter(p => p.lunch), groups = new Map(); for (const p of lunchers) { const k = p.work; if (!groups.has(k)) groups.set(k, new Set()); groups.get(k).add(p.lunch.name + '@' + p.lunchAt); }
+  R.relaties = { gezinsleden: fam.length, weekendSamen: `${samen}/${getest}`, lunchers: lunchers.length, lunchgroepenMetEenPlekEnUur: [...groups.values()].filter(x => x.size === 1).length + '/' + groups.size, stationsmedewerkers: S.people.filter(p => p.job === 'station').length };
+  ok(getest > 20 && samen === getest, 'gezinnen gaan niet samen op stap: ' + R.relaties.weekendSamen);
+  ok(lunchers.length > 500 && [...groups.values()].every(x => x.size === 1), 'collega\'s lunchen niet samen');
+  ok(R.relaties.stationsmedewerkers > 20, 'geen stationsmedewerkers'); }
 // hyperloop: midden van de buis, deuren voor de schermopeningen
 const P0 = hyperPath()[0];
 R.hyperloop = { padZ: P0[2] - RAIL_Z, buisMidden: HYPER.A.o + 0.5, dok: HYPER.A.dock };
