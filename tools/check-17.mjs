@@ -65,6 +65,15 @@ ok(nu > 100 && vandaag > 1000 && galBezoek > 0, 'te weinig winkelbezoek: ' + JSO
   ok(getest > 20 && samen === getest, 'gezinnen gaan niet samen op stap: ' + R.relaties.weekendSamen);
   ok(lunchers.length > 500 && [...groups.values()].every(x => x.size === 1), 'collega\'s lunchen niet samen');
   ok(R.relaties.stationsmedewerkers > 20, 'geen stationsmedewerkers'); }
+// wildernis (fase 10): dorpen met huizen (deur, ramen, dak), grindwegen tussen dorpen, brug over water, uitkijktorens
+{ const W = await import('../js/wildernis.js'); const V = [...W.villages().values()], Rd = W.roadsOf(), Tw = W.towers();
+  const v = V[0], t = W.generateTile(Math.floor(v.x / 128), Math.floor(v.z / 128));
+  let water = null; for (const [a, b] of Rd) { const L = Math.hypot(b.x - a.x, b.z - a.z); for (let s2 = 34; s2 <= L - 34 && !water; s2++) { const x = Math.floor(a.x + (b.x - a.x) * s2 / L), z = Math.floor(a.z + (b.z - a.z) * s2 / L); if (W.groundAt(x, z) < W.G) water = [x, z]; } if (water) break; }
+  const tb = water ? W.generateTile(Math.floor(water[0] / 128), Math.floor(water[1] / 128)) : null;
+  R.wildernis = { dorpen: V.length, wegen: Rd.length, torens: Tw.length, eersteDorp: v.name, huizen: t.stats.huizen, weg: t.stats.weg, brug: tb ? tb.stats.brug : 0, naam: W.zoneName(v.x + 3, v.z) };
+  ok(V.length >= 10 && Rd.length >= 8 && Tw.length >= 10, 'wildernis: te weinig dorpen, wegen of torens ' + JSON.stringify(R.wildernis));
+  ok(t.stats.huizen >= 6 && /^Dorp /.test(R.wildernis.naam), 'wildernis: dorp zonder huizen of naam');
+  ok(!water || (tb && tb.stats.brug > 20), 'wildernis: geen brug waar een weg over water gaat'); }
 // hyperloop: midden van de buis, deuren voor de schermopeningen
 const P0 = hyperPath()[0];
 R.hyperloop = { padZ: P0[2] - RAIL_Z, buisMidden: HYPER.A.o + 0.5, dok: HYPER.A.dock };
