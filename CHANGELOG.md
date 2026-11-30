@@ -1,5 +1,20 @@
 # Changelog
 
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-30a — branch `terranova-17` (ronde 2)
+
+### Nieuw
+- 🚉 Perrons met wagenpositieborden en informatiezuilen; tram −1 en metro −2 met verlichte wanden, schermen en lijnkleuren.
+- 🍽 Personeel en klanten in de restaurants, cafés en op het terras van Grand Central (drukte volgt het uur).
+- 🌙 Grand Central 's avonds warm verlicht (hal, perronkap, ingang, onderdoorgang, hyperloopterminals).
+- 🏙 Megatower: kroon met dichtere vinnen en lichtbanden, glazen uitkijkrand op het observatieplatform.
+- 🔊 Gemurmel in station en horeca, zoem in de hyperloop, omroepgong, deurwaarschuwing, vliegtuigen bij de luchthaven.
+- 👷 Carrières piloot, vrachtwagenchauffeur en scheepskapitein met eigen brevet en uitdaging.
+- 👥 Multiplayer: bouwer of kijker (bouwwachtwoord), voertuigen van andere spelers, vanzelf opnieuw verbinden.
+- 🛣 Zelfgebouwde wegen in de bouwwereld worden door het verkeer gebruikt (rijstroken, kruispunten, hellingen, melding).
+- 👪 Bewoners met gezinnen, collega's die samen lunchen, stationsmedewerkers.
+- 🚗 Remlichten en richtingaanwijzers; voertuigen ver weg als eenvoudige vorm (derde LOD-niveau).
+- 🌲 Wildernis met dorpen, grindwegen, bruggen en uitkijktorens.
+
 ## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-29b — branch `terranova-17`
 
 Eerste ronde van de 17.0-opdracht: hyperloop, grafische engine, stationshal. Grote delen van de opdracht zijn nog niet

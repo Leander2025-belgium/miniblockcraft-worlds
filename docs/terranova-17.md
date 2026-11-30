@@ -1,10 +1,17 @@
 # TERRANOVA 17.0 — ontwikkelversie
 
-Branch `terranova-17`, gebouwd op 16.2 (main `adcad3e`). Versie `2026-11-29b`.
+Branch `terranova-17`, gebouwd op 16.2 (main `adcad3e`). Versie `2026-11-30a` (ronde 2).
 
-**Status: TERRANOVA 17.0 — ONTWIKKELVERSIE.** De opdracht beschrijft 20 fasen. In deze ronde zijn stap A (hyperloop) en
-stap B (grafische engine) gebouwd en getest. Van stap C (Grand Central en winkels) is een eerste deel klaar. Het grootste
-deel van de stappen D tot en met G is **niet** gebouwd. Hieronder staat per punt wat er is, wat gedeeltelijk is en wat
+**Status: TERRANOVA 17.0 — ONTWIKKELVERSIE.** De opdracht beschrijft 20 fasen.
+
+- **Ronde 1:** stap A (hyperloop) en stap B (grafische engine), plus een eerste deel van stap C (Grand Central en
+  winkels).
+- **Ronde 2:** de punten uit de lijst "niet gebouwd": perrons, tram en metro, personeel en klanten, verlicht station,
+  Megatower-kroon, geluid, carrières, multiplayer, zelfgebouwde wegen, bewonersrelaties, voertuigen en wildernis. Elk
+  punt is gebouwd voor zover het realistisch kon, en getest.
+
+Nog niet gebouwd: nieuwe stadsdelen (fase 6), de nieuwe interface (fase 15) en het grootste deel van het prestatiewerk
+(fase 16). Hieronder staat per punt wat er is, wat gedeeltelijk is en wat
 ontbreekt. Er is geen enkele claim over echte GPU- of telefoonprestaties: alles is gemeten in een browser zonder grafische
 kaart (SwiftShader).
 
@@ -97,25 +104,89 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
   blokken blijven en de rest wordt de nieuwe stad. Daarna kan je de back-up terugzetten. Getest in
   tools/check-migratie.mjs (v6 → 8 en v7 → 8).
 
+### Ronde 2 (2026-11-30) — de punten uit de lijst "niet gebouwd"
+
+- **Perrons, tram −1 en metro −2 (fase 4):**
+  - treinperrons: natuursteen in het midden, wagenpositieborden in sectoren A–F (met uitleg per treinsoort),
+    informatiezuilen en een lichtlijn langs de rand;
+  - tram −1: verlichte wandpanelen, grote schermen, lijnborden, een kleur per perron en lichtlijnen in het plafond;
+  - metro −2: marmeren wanden, lijnkaarten, schermen, natuursteen en de kleur van M2 langs de rand.
+- **Personeel en klanten in de restaurants (fase 4.3, js/diners.js):**
+  - klanten zitten op de echte stoelen van 13 horecazaken en het terras (93 plaatsen), met het gezicht naar de tafel;
+  - personeel staat achter toonbank en kassa (twee per zaak), en vier obers lopen over het terras;
+  - de drukte volgt het uur (ontbijt, middag, avond) en het aantal bewoners dat nu in de zaak is.
+- **Grand Central 's avonds (fase 2):** de shader kent nu lichtdozen met warm kunstlicht. Ze gelden voor de hal, de
+  perronkap, de ingang, de onderdoorgang en beide hyperloopterminals. Vroeger was de hal 's nachts bijna zwart.
+- **Megatower (fase 3):** dichtere vinnen en lichtbanden in de kroon. Het observatieplatform krijgt een glazen
+  uitkijkrand, banken en verrekijkers. De hoogte (1.000 m) en alle verdiepingen blijven, gecontroleerd met
+  tools/check-megatower.mjs.
+- **Geluid (fase 14, js/soundscape.js):**
+  - gemurmel in station, galerijen, winkels en restaurants, dat de drukke uren volgt;
+  - een zoem in de hyperloop die met de snelheid stijgt;
+  - een omroepgong vóór elke omroep en een deurwaarschuwing;
+  - vliegtuigen in de verte aan de luchthaven.
+
+  Alles gaat via de bestaande mixer en gebruikt geen geluidsbestanden. Gemeten met tests/browser/geluid17.cjs.
+- **Carrières (fase 12):**
+  - piloot: opstijgen, 3 km vliegen en zacht landen;
+  - vrachtwagenchauffeur: ophalen en leveren;
+  - scheepskapitein: aanleggen.
+
+  Elke carrière heeft een eigen rijbewijs of brevet en een dagelijkse uitdaging (tools/check-carriere17.mjs).
+- **Multiplayer (fase 13):**
+  - rollen bouwer en kijker, via een apart bouwwachtwoord;
+  - het voertuig van een andere speler wordt getoond;
+  - de client verbindt na een onderbreking opnieuw met een oplopende wachttijd, en de bouwacties komen opnieuw mee.
+
+  Getest in server/test-protocol.mjs en samenspelen.cjs.
+- **Zelfgebouwde wegen in het verkeer (fase 11, js/builtroads.js), eerst in de lege bouwwereld:**
+  - asfalt met een witte middenstreep wordt een weg met rijstroken in beide richtingen;
+  - kruispunten (rechtdoor en afslaan) en hellingen werken;
+  - een streep zonder asfalt geeft een melding met de plek;
+  - het wegengereedschap maakt nu echte kruispunten.
+
+  Getest in de browser: auto's rijden erover, remmen en knipperen, ook na bewaren en herladen
+  (tests/browser/wegenverkeer17.cjs).
+- **Bewoners (fase 9):**
+  - gezinnen met dezelfde familienaam gaan in het weekend samen op stap;
+  - collega's lunchen samen in de dichtste horecazaak, op een eigen uur per werkplek;
+  - 121 stationsmedewerkers werken in Grand Central.
+
+  Er is geen eigen AI per bewoner: alles volgt vaste regels.
+- **Voertuigen (fase 8):**
+  - een derde LOD-niveau: vanaf 230 m wordt elke wagon of carrosserie één vorm;
+  - remlichten en richtingaanwijzers bij auto's en bussen.
+- **Wildernis (fase 10):**
+  - dorpen met huizen rond een plein met een waterput;
+  - grindwegen tussen de dorpen, met houten bruggen over water;
+  - uitkijktorens met een ladder op heuveltoppen.
+
+  Bij het standaardzaad zijn dat 21 dorpen, 20 wegen en 44 torens.
+
 ## 2. Gedeeltelijk gebouwd
 
 | Fase | Wat er is | Wat ontbreekt |
 |---|---|---|
 | 1 Graphics | GGX, omgevingsweerspiegeling, AO, gloed, Cinematic | nieuwe texturen, normal maps, SSR, reflectieprobes, voertuigmaterialen |
-| 2 Licht en weer | glas en verre gebouwen | nieuwe nacht-, regen-, sneeuw- en mistweergave |
-| 4 Grand Central | hal, galerijen, restaurants, klok, fonteinen, lijnen | perrons (wagenposities, zuilen), tram −1 en metro −2 vernieuwen, personeel en klanten in restaurants, realistische vertragingen |
-| 4.5 Treinlijnen | vier lijnen op de bestaande corridor | nieuwe bestemmingen (er bestaat geen tweede spoorlijn) |
+| 2 Licht en weer | glas, verre gebouwen, verlicht station 's avonds | nieuwe regen-, sneeuw- en mistweergave |
+| 3 Megatower | kroon, observatieplatform | nieuwe gevelzones, terrassen, interieurs |
+| 4 Grand Central | hal, galerijen, restaurants met personeel en klanten, perrons, tram −1, metro −2, vier lijnen | realistische vertragingen; gesimuleerde treinen niet aan een exacte vertrektijd gekoppeld |
 | 7 Winkels | winkelgedrag van bewoners, galerijwinkels | Galleria en Grand Boulevard visueel vernieuwen |
+| 8 Voertuigen | derde LOD-niveau, remlichten, knipperlichten | een volledig nieuw referentietreinmodel, nieuwe interieurs |
+| 9 Bewoners | gezinnen, collega's, studenten, stationsmedewerkers | nieuwe animaties (koffers, omkijken), uitbreiding naar Greenisland en Alpen |
+| 10 Werelden | wildernis: dorpen, wegen, bruggen, torens | Alpen en OSM-steden, bergmeren |
+| 11 Zelfgebouwde infra | wegen in de bouwwereld | spoorwegen, seinen, bushaltes, verkeerslichten, andere werelden |
+| 12 Carrières | piloot, vracht, schip | voertuigontgrendelingen |
+| 13 Multiplayer | rollen, voertuigen, opnieuw verbinden | TLS zelf (draait achter een proxy met wss://), gedeelde ritten in hetzelfde voertuig |
+| 14 Geluid | station, horeca, hyperloop, omroep, deuren, vliegtuigen | ruimtelijke audio per bron |
 | 18 Savegames | v8 met bevroren v7, migratie met back-up | — |
 
 ## 3. Niet gebouwd
 
-- Fase 3 (Megatower 17.0: nieuwe gevelzones, kroon, sky lounge). De bestaande top met sky lounge, panoramarestaurant,
-  observatieplatform en lichtkroon blijft ongewijzigd.
-- Fase 6 (nieuwe stadsdelen), fase 8 (nieuwe voertuigmodellen en LOD), fase 9 (AI-relaties, animaties),
-  fase 10 (wildernis, Alpen, OSM), fase 11 (zelfgebouwde infrastructuur voor verkeer), fase 12 (carrières),
-  fase 13 (multiplayer), fase 14 (geluid), fase 15 (nieuwe interface), fase 16 (prestatie-optimalisaties) en
-  fase 17 (gameplaytests trein, winkelcentrum, carrière, bouwen en multiplayer als nieuwe tests).
+- Fase 6: nieuwe stadsdelen in Megatower City.
+- Fase 15: een vernieuwde interface (hoofdmenu, wereldselector, laadschermen, panelen).
+- Fase 16: prestatiewerk buiten de LOD van voertuigen, en meten op een echte GPU of telefoon.
+- Fase 17: gameplaytests voor trein, winkelcentrum en carrière, op de manier van de hyperlooptest.
 - Fase 20: de acceptatiecriteria voor een afgeronde release zijn niet gehaald. Deze versie heet daarom
   **TERRANOVA 17.0 — ONTWIKKELVERSIE**.
 
@@ -134,6 +205,25 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 - `js/migrate161.js`, `js/app.js`, `js/legacy/*-v7.js` — savegamemigratie v7 → v8
 - tests: `tests/browser/hyperloop17.cjs`, `tests/browser/graphics17.cjs`, `tools/check-17.mjs`,
   `tools/check-migratie.mjs`, `tests/run-all.mjs`
+- Ronde 2:
+  - `js/diners.js` (nieuw) — personeel en klanten in de horeca;
+  - `js/builtroads.js` (nieuw) — zelfgebouwde wegen in het verkeer;
+  - `js/worldtools.js` — kruispunten met het wegengereedschap;
+  - `js/build.js` — wegen opnieuw zoeken na een bouwactie;
+  - `js/megatower.js` — kroon en observatieplatform;
+  - `js/soundscape.js` — nieuwe geluiden;
+  - `js/career.js` en `js/economy.js` — piloot, vracht en schip;
+  - `js/multiplayer.js`, `server/mp-server.mjs` en `server/protocol.mjs` — rollen, voertuigen, opnieuw verbinden;
+  - `js/society.js` en `js/societyview.js` — relaties en lunch;
+  - `js/traffic.js` — derde LOD-niveau, remlichten en knipperlichten;
+  - `js/wildernis.js` — dorpen, wegen, bruggen en torens;
+  - `js/megaview.js` — lichtdozen, sectorborden en de koppeling met de horeca;
+  - `js/grandcentral.js` — perrons, tram en metro;
+  - `js/game.js` — lichtdozen en zelfgebouwde wegen.
+- Nieuwe tests in ronde 2:
+  - `tools/check-carriere17.mjs` en `tools/check-builtroads.mjs`;
+  - `tests/browser/geluid17.cjs` en `tests/browser/wegenverkeer17.cjs`;
+  - uitbreidingen van `tools/check-17.mjs` en `server/test-protocol.mjs`.
 
 ## 5. Architectuurbeslissingen
 
@@ -225,7 +315,10 @@ wachtgrens van de meting (120 s) niet helemaal opgebouwd. Een verschil in laadti
 
 - De rit-HUD toont de vertrektijd van de capsule; de vertrektijd op het vertrekscherm is die van de planner. Beide
   volgen dezelfde dienstregeling.
-- De terrastafels van de restaurantgalerij zijn decor: er zitten geen klanten aan en er is geen personeel.
+- Personeel en klanten in de horeca zijn eenvoudige figuren (romp, benen, hoofd) zonder echte animatie; de obers lopen
+  heen en weer langs vaste lijnen.
+- Zelfgebouwde wegen werken alleen in de lege bouwwereld, alleen rechte stukken langs x of z (geen schuine wegen) en
+  zonder verkeerslichten of bushaltes.
 - In de hal lopen de looplijnen van voetgangers niet om de fonteinen heen (die liggen bewust naast de lijnen).
 - Gesimuleerde treinen zijn nog niet aan een precieze vertrektijd van het bord gekoppeld (zoals in 16.2).
 
@@ -239,9 +332,9 @@ wachtgrens van de meting (120 s) niet helemaal opgebouwd. Een verschil in laadti
 
 ## 10. Volgende stappen
 
-1. Fase 3: Megatower-top en gevelzones.
-2. Fase 4: perrons, tram −1 en metro −2, personeel en klanten in de restaurants.
-3. Fase 8: één volledig nieuw referentietreinmodel met LOD.
-4. Fase 11: zelfgebouwde wegen in het verkeersnetwerk (één wereld).
-5. Fasen 12–15: carrières, multiplayer, geluid en interface.
-6. Fase 16: meten op een echte GPU en telefoon.
+1. Fase 6: nieuwe stadsdelen in Megatower City.
+2. Fase 15: de nieuwe interface.
+3. Fase 16: meten op een echte GPU en telefoon, daarna gericht optimaliseren.
+4. Fase 8: één volledig nieuw referentietreinmodel.
+5. Fase 11: spoor en zelfgebouwde wegen in de andere werelden.
+6. Fase 10: Alpen en OSM-steden.
