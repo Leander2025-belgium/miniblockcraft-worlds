@@ -1036,6 +1036,8 @@ export class Traffic {
     // TERRANOVA 17.0: derde LOD-niveau voor ver weg: één eenvoudige gekleurde vorm per wagon of carrosserie
     if (!this.boxMesh) { const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2500); bm.count = 0; bm.frustumCulled = false; this.group.add(bm); this.boxMesh = bm; }
     this.boxN = 0;
+    if (!this.carLights) { const L = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 400); L.count = 0; L.frustumCulled = false; this.group.add(L); this.carLights = L; }
+    this.carLights.count = 0;
     // koplampbundels op het wegdek ('s nachts, TERRANOVA 15): één doorzichtig vlak per voertuig, additief, één tekenopdracht
     if (!this.beams) {
       const g = new THREE.PlaneGeometry(3.4, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, 5.2);
@@ -1131,6 +1133,18 @@ export class Traffic {
         this.putTrim(M, a.lodFar, cov);
         if (s.beacon) { const side = Math.floor(this.clock * 5) % 2 ? 'L' : 'R', Bm = this.meshes['beacon' + s.beacon + side]; if (Bm && Bm.n < Bm.max) { const j = Bm.n++; for (const m of Object.values(Bm.set)) m.setMatrixAt(j, this.m4); } }
         if (s === a.secs[0] && !s.flip) this.headSign(a, s, yaw, this.v.x, this.v.y, this.v.z, player);
+        // 17.0: remlichten (vertragen of stilstaan) en richtingaanwijzers (vlak voor een bocht op een kruispunt) bij auto's en bussen dichtbij
+        if (s === a.secs[0] && (a.kind === 'car' || a.kind === 'bus') && this.carLights && Math.hypot(fx - player.x, fz - player.z) < 120) {
+          const brake = (a.vPrevL !== undefined && a.v < a.vPrevL - 0.05) || a.v < 0.3; a.vPrevL = a.v;
+          const c1 = a.route[1] && a.route[1].e, turn = c1 && c1.conn ? (c1.t0[0] * c1.t1[1] - c1.t0[1] * c1.t1[0]) : 0;
+          const r0 = a.route[0], left = r0 ? (r0.dir > 0 ? r0.e.len - a.d : a.d) : 99, blink = Math.abs(turn) > 0.3 && left < 30 && Math.floor(this.clock * 3) % 2 === 0;
+          const rear = this.behind(a, a.L - 0.15, this.tmpRear || (this.tmpRear = {})), fr = this.behind(a, 0.15, this.tmpFront || (this.tmpFront = {}));
+          const yy = Math.atan2(fr.x - rear.x, fr.z - rear.z), cx = Math.cos(yy), sx = Math.sin(yy), half = a.kind === 'bus' ? 1.15 : 0.78, hy = a.kind === 'bus' ? 1.0 : 0.75;
+          const put = (q, side, col, sc) => { const L = this.carLights; if (L.count >= 400) return; const j = L.count++; this.v.set(q.x + cx * side * half, q.y + hy, q.z - sx * side * half); this.e.set(0, yy, 0); this.q.setFromEuler(this.e); this.s.set(sc, sc, sc); L.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); L.setColorAt(j, this.c.setHex(col)); };
+          for (const sd of [-1, 1]) put(rear, sd, brake ? 0xff1a1a : 0x7a0c0c, brake ? 1.15 : 0.85);
+          if (blink) { const sd = turn > 0 ? -1 : 1; put(rear, sd, 0xffa010, 1.25); put(fr, sd, 0xffa010, 1.25); } // rechts afslaan: rechterkant (−x in lokale assen)
+          a.indicator = blink ? (turn > 0 ? 'rechts' : 'links') : a.indicator && Math.abs(turn) > 0.3 && left < 30 ? a.indicator : null; a.brakeLight = brake;
+        }
         if (s === a.secs[0] && this.beamOn && (a.kind === 'car' || a.kind === 'bus' || a.kind === 'tram') && this.beams.count < 96 && Math.hypot(fx - player.x, fz - player.z) < 150) {
           const hd2 = this.behind(a, 0, this.tmpBeam || (this.tmpBeam = {})), j = this.beams.count++;
           this.e.set(0, yaw + (s.flip ? Math.PI : 0), 0); this.q.setFromEuler(this.e); this.v.set(hd2.x, hd2.y + 0.07, hd2.z); this.s.set(1, 1, 1);
@@ -1214,6 +1228,7 @@ export class Traffic {
       if (D && D.n < D.max) { const j = D.n++; for (const m of Object.values(D.set)) m.setMatrixAt(j, this.m4); }
     }
     if (this.warnMesh) this.warnMesh.instanceMatrix.needsUpdate = true;
+    if (this.carLights) { this.carLights.instanceMatrix.needsUpdate = true; if (this.carLights.instanceColor) this.carLights.instanceColor.needsUpdate = true; }
     if (this.boxMesh) { this.boxMesh.count = this.boxN; this.boxMesh.instanceMatrix.needsUpdate = true; if (this.boxMesh.instanceColor) this.boxMesh.instanceColor.needsUpdate = true; }
     if (this.signs) for (let i = this.signUsed; i < this.signs.length; i++) this.signs[i].visible = false;
     for (const M of Object.values(this.meshes)) for (const [kind, m] of Object.entries(M.set)) {

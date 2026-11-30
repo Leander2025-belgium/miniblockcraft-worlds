@@ -34,6 +34,9 @@ const SHOTS = process.env.SHOTS;
   R.melding = toasts.find(t => /Weg niet in gebruik/.test(t)) || null;
   // een auto rijdt echt: na een paar seconden een andere plek, nog op een zelfgebouwde strook
   R.rijdt = await p.evaluate(async () => { const tr = window.blokGame().traffic, a = tr.agents.find(q => !q.dead && q.kind === 'car'); if (!a) return null; const q0 = tr.behind(a, 0, {}); await new Promise(r => setTimeout(r, 4000)); const q1 = tr.behind(a, 0, {}); return { verplaatst: +Math.hypot(q1.x - q0.x, q1.z - q0.z).toFixed(1), dood: !!a.dead }; });
+  // remlichten en richtingaanwijzers (17.0): auto's die naar het kruispunt rijden en afslaan, knipperen; wie vertraagt of stilstaat, remt
+  await p.evaluate(([X, Z, G]) => { const g = window.blokGame(); g.player.pos.set(X + 50, G + 6, Z + 10); }, [X, Z, G]);
+  R.lichten = await p.evaluate(async () => { const tr = window.blokGame().traffic, seen = { links: 0, rechts: 0, rem: 0, max: 0 }; for (let i = 0; i < 60; i++) { await new Promise(r => setTimeout(r, 500)); const c = tr.agents.filter(a => !a.dead && a.kind === 'car'); for (const a of c) { if (a.indicator) seen[a.indicator]++; if (a.brakeLight) seen.rem++; } seen.max = Math.max(seen.max, tr.carLights ? tr.carLights.count : 0); } return seen; });
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.evaluate(([X, Z, G]) => { const g = window.blokGame(); g.builder.toggle(false); g.player.pos.set(X + 30, G + 14, Z + 25); g.player.yaw = -Math.PI * 0.8; g.player.pitch = -0.4; for (const el of document.querySelectorAll('.ov')) el.hidden = true; }, [X, Z, G]); await p.waitForTimeout(2500); await p.screenshot({ path: path.join(SHOTS, 'wegenverkeer17.png') }); }
   // bewaren en herladen
   await p.evaluate(() => document.getElementById('btn-save').click()); await p.waitForTimeout(2500);
@@ -41,7 +44,7 @@ const SHOTS = process.env.SHOTS;
   for (let i = 0; i < 120; i++) { await p.waitForTimeout(1000); R.naHerladen = await p.evaluate(() => { const g = window.blokGame(), tr = g.traffic; return { ...g.builtRoads.stats, autos: tr.agents.filter(a => !a.dead && a.kind === 'car').length }; }); if (R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0) break; }
   console.log('wegenverkeer17:', JSON.stringify(R));
   console.log('fouten:', errs.length ? errs.join(' | ') : 'geen');
-  const ok = R.wegen.stroken >= 8 && R.wegen.bochten >= 4 && R.wegen.autos > 0 && R.wegen.fouten >= 1 && R.melding && R.rijdt && R.rijdt.verplaatst > 2 && R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0 && !errs.length;
+  const ok = R.wegen.stroken >= 8 && R.wegen.bochten >= 4 && R.wegen.autos > 0 && R.wegen.fouten >= 1 && R.melding && R.rijdt && R.rijdt.verplaatst > 2 && R.lichten.rem > 0 && (R.lichten.links + R.lichten.rechts) > 0 && R.lichten.max > 0 && R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0 && !errs.length;
   await b.close();
   console.log(ok ? 'wegenverkeer17 geslaagd' : 'WEGENVERKEER17 MISLUKT'); if (!ok) process.exit(1);
 })();
