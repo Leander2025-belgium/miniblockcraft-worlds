@@ -1373,7 +1373,7 @@ $('#sp-connect')?.addEventListener('click', async () => {
   try { localStorage.setItem('terranova-mp', JSON.stringify({ url, name })); } catch { /* */ }
   game.mp?.close();
   const m = await import('./multiplayer.js');
-  game.mp = new m.Multiplayer(game, { url, name, token: $('#sp-token').value, room: mpRoom() });
+  game.mp = new m.Multiplayer(game, { url, name, token: $('#sp-token').value, buildToken: $('#sp-build')?.value || '', room: mpRoom() });
   mpRender(); await game.mp.connect(); mpRender();
 });
 $('#sp-leave')?.addEventListener('click', () => { game?.mp?.close(); if (game) game.mp = null; mpRender(); });

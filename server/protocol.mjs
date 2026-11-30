@@ -65,6 +65,16 @@ export function plausibleMove(prev, p, now) {
   const dt = Math.max(0.05, now - prev.t), d = Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z);
   return d <= LIMITS.maxSpeed * dt + 2;
 }
+// TERRANOVA 17.0: voertuig waarin de speler zit (alleen wat nodig is om het bij anderen te tonen)
+export const VEH_KINDS = ['car', 'bus', 'tram', 'train', 'metro', 'ship', 'plane', 'hyperloop'];
+export function validVeh(v) {
+  if (!v || typeof v !== 'object' || !VEH_KINDS.includes(v.kind) || ![v.x, v.y, v.z, v.yaw].every(fin)) return null;
+  const W = LIMITS.world; if (Math.abs(v.x) > W.maxXZ || Math.abs(v.z) > W.maxXZ || v.y < W.minY || v.y > W.maxY) return null;
+  return { kind: v.kind, x: +v.x.toFixed(2), y: +v.y.toFixed(2), z: +v.z.toFixed(2), yaw: +(v.yaw % (Math.PI * 2)).toFixed(3), L: fin(v.L) ? Math.max(2, Math.min(400, +v.L.toFixed(1))) : 5 };
+}
+// rol bij het aanmelden: met een bouwwachtwoord (MP_BUILD_TOKEN) mag je bouwen, anders alleen kijken; zonder
+// bouwwachtwoord op de server mag iedereen bouwen (zoals in 16.x)
+export function roleFor(m, buildToken, eq = (a, b) => a === b) { return !buildToken || (typeof m.buildToken === 'string' && eq(m.buildToken, buildToken)) ? 'bouwer' : 'kijker'; }
 export function validBuild(m, player) {
   if (![m.x, m.y, m.z, m.b].every(Number.isInteger)) return { why: 'geen gehele getallen' };
   if (m.b < 0 || m.b > LIMITS.maxBlock) return { why: 'onbekend blok' };
