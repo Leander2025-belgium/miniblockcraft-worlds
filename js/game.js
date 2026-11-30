@@ -103,6 +103,9 @@ uniform vec2 fillTile;
 uniform vec2 tvTile;
 uniform vec2 ledTile;
 uniform float occ;
+uniform vec3 litLo[6];   // TERRANOVA 17.0: dozen met kunstlicht 's avonds (stationshal, perronkap, terminals)
+uniform vec3 litHi[6];
+uniform float litN;
 uniform float fx;        // TERRANOVA 17.0: grafisch niveau (0 snel · 1 normaal · 2 scherp/ultra · 3 cinematic)
 varying vec2 vUv;
 varying vec2 vTile;
@@ -209,6 +212,12 @@ void main() {
   light += (vec3(0.05, 0.065, 0.1) * upF + vec3(0.09, 0.065, 0.035) * (1.0 - smoothstep(4.0, 40.0, vWorld.y - streetY)) * (0.6 + 0.4 * upF)) * nightF * ao;
   if (indoor > 0.5) { float lf = clamp(lampLv / 2.4, 0.0, 1.0); light = vec3(1.0, 0.95, 0.86) * (0.06 + 0.86 * lf) * (0.55 + 0.45 * ao) + ambientC * 0.3 * daylight * ao; }
   if (isUnder > 0.5) light = vec3(1.0, 0.82, 0.6) * vl * 1.25 + vec3(0.035, 0.038, 0.048); // ondergronds: lampen
+  // 17.0: verlichte stations: binnen een lichtdoos komt er 's avonds warm kunstlicht bij (zoals de lampen binnen)
+  float inLit = 0.0;
+  if (litN > 0.5 && indoor < 0.5 && isUnder < 0.5 && nightF > 0.0) {
+    for (int i = 0; i < 6; i++) { if (float(i) >= litN) break; vec3 a = step(litLo[i], vWorld) * step(vWorld, litHi[i]); inLit = max(inLit, a.x * a.y * a.z); }
+    light += vec3(1.0, 0.93, 0.82) * 0.72 * (0.6 + 0.4 * ao) * (0.55 + 0.45 * upF) * nightF * inLit;
+  }
   // zaklamp
   if (flashOn > 0.5) {
     vec3 tf = vWorld - flashPos; float fd = length(tf); vec3 fdir = tf / max(fd, 0.001);
@@ -260,7 +269,7 @@ void main() {
     col += sunColor * pow(max(dot(reflect(-viewDir, n), L), 0.0), 90.0) * 1.3 * day;
     // 's avonds verlichte kamers achter het glas: per kamer (6 × 4 × 6 m), met verschillende lichtkleuren
     vec3 room = floor((vWorld - n * 0.5) / vec3(6.0, 4.0, 6.0));
-    float lit = abs(step(0.62 + occ * 0.6, h3(room)) - step(0.95, h3(room + floor(time / 150.0 + h3(room + 5.0) * 9.0)))) * (1.0 - day), tone = h3(room + 17.0);
+    float lit = abs(step(0.62 + occ * 0.6, h3(room)) - step(0.95, h3(room + floor(time / 150.0 + h3(room + 5.0) * 9.0)))) * (1.0 - day) * (1.0 - inLit), tone = h3(room + 17.0); // geen 'kamers' in het stationsglas
     vec3 lc = tone < 0.55 ? vec3(1.0, 0.82, 0.55) : tone < 0.85 ? vec3(0.97, 0.94, 0.85) : vec3(0.74, 0.85, 1.0);
     col = mix(col, lc * (0.75 + 0.25 * h3(room + 3.0)), lit * 0.88);
     a = mix(max(a, 0.34 + 0.48 * fr), 0.95, lit);
@@ -468,7 +477,7 @@ export class Game {
       waterTile: { value: new THREE.Vector2(TILE_INDEX.water % ATLAS_COLS, Math.floor(TILE_INDEX.water / ATLAS_COLS)) },
       fillTile: { value: new THREE.Vector2(TILE_INDEX.room_fill % ATLAS_COLS, Math.floor(TILE_INDEX.room_fill / ATLAS_COLS)) },
       tvTile: { value: new THREE.Vector2(TILE_INDEX.tv_on % ATLAS_COLS, Math.floor(TILE_INDEX.tv_on / ATLAS_COLS)) },
-      ledTile: { value: new THREE.Vector2(TILE_INDEX.facade_led % ATLAS_COLS, Math.floor(TILE_INDEX.facade_led / ATLAS_COLS)) }, occ: { value: 0 }, fx: { value: ({ fast: 0, normal: 1, sharp: 2, ultra: 2, cinematic: 3 })[this.settings.quality || 'normal'] ?? 1 },
+      ledTile: { value: new THREE.Vector2(TILE_INDEX.facade_led % ATLAS_COLS, Math.floor(TILE_INDEX.facade_led / ATLAS_COLS)) }, occ: { value: 0 }, litN: { value: 0 }, litLo: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, litHi: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, fx: { value: ({ fast: 0, normal: 1, sharp: 2, ultra: 2, cinematic: 3 })[this.settings.quality || 'normal'] ?? 1 },
     });
     this.matOpaque = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniforms() });
     this.matTrans = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniforms(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -1168,6 +1177,8 @@ export class Game {
     for (const m of this.mats) {
       const u = m.uniforms;
       u.streetY.value = streetY;
+      const LZ = this.mega && this.mega.litZones; u.litN.value = LZ ? Math.min(6, LZ.length) : 0;
+      if (LZ) for (let i = 0; i < u.litN.value; i++) { u.litLo.value[i].set(LZ[i][0], LZ[i][1], LZ[i][2]); u.litHi.value[i].set(LZ[i][3], LZ[i][4], LZ[i][5]); }
       u.flashOn.value = this.flash ? 1 : 0; u.flashPos.value.copy(this.camera.position); this.camera.getWorldDirection(u.flashDir.value);
       if (this.far) { u.fogNear.value = 3000; u.fogFar.value = 26000; }
       else if (this.tiled) { u.fogNear.value = this.settings.lod * 0.35; u.fogFar.value = this.settings.lod; }

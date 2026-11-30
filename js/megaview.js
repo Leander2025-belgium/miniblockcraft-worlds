@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { B } from './blocks.js';
 import { buildingAt, interiorBlock, metroStationAt, MEGA_HALL, METRO_Z } from './megacity.js';
 import { centraalBoard, departures } from './megaplan.js';
-import { gcPlace, inGC, HYPER, RAIL_Z as GC_RZ, M2_X, PLATFORMS } from './grandcentral.js';
+import { gcPlace, inGC, HYPER, RAIL_Z as GC_RZ, M2_X, PLATFORMS, HALL as GC_HALL, ENTR as GC_ENTR, PX0 as GC_PX0, PX1 as GC_PX1, WX0 as GC_WX0, EX1 as GC_EX1, DECK as GC_DECK } from './grandcentral.js';
 import { Hyperloop } from './hyperloop.js';
 import { Diners } from './diners.js';
 import { periodOfHour, PERIOD_LABEL, DWELL, HEADWAY } from './service.js';
@@ -59,6 +59,12 @@ export class MegaView {
     this.doorsDirty = true; this.doorT = 0; this.room = null; this.panelFor = null; this.opened = new Map();
     this.makePanel();
     try { this.hyper = new Hyperloop(g); } catch (e) { console.error(e); this.hyper = null; }
+    // 17.0: kunstlicht 's avonds en 's nachts in de bovengrondse delen van Grand Central (hal, perronkap, ingang,
+    // onderdoorgang, hyperloopterminals): dozen [x0, y0, z0, x1, y1, z1] voor de wereldshader (game.js litLo/litHi)
+    { const Gr = g.meta.ground, R = GC_RZ, H = GC_HALL; this.litZones = [
+      [H.x0, H.floor, R + H.o0, H.x1 + 1, H.floor + 42, R + H.o1 + 1], [GC_PX0, GC_DECK, R - 91, GC_PX1 + 1, Gr + 44, R + 92],
+      [GC_ENTR.x0, Gr - 1, GC_ENTR.z0, GC_ENTR.x1 + 1, Gr + 31, GC_ENTR.z1 + 1], [GC_WX0, Gr - 1, R - 91, GC_EX1 + 1, GC_DECK, R + 92],
+      [HYPER.A.x0 - 1, HYPER.y, R + HYPER.A.o - 8, HYPER.A.x1 + 2, HYPER.y + 7, R + HYPER.A.o + 9], [HYPER.B.x0 - 1, HYPER.y, R + HYPER.B.o - 8, HYPER.B.x1 + 2, HYPER.y + 7, R + HYPER.B.o + 9]]; }
     try { this.diners = new Diners(g); } catch (e) { console.error(e); this.diners = null; } // 17.0: personeel en klanten in de horeca van Grand Central // hyperloop Grand Central ↔ Luchthaven (TERRANOVA 16.1)
   }
   dispose() { this.hyper?.dispose(); this.diners?.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent(); this.panel?.remove(); this.rideHud?.remove(); }
