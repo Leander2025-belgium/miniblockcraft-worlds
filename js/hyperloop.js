@@ -276,8 +276,8 @@ export class Hyperloop {
     ctx.fillStyle = '#23394a'; ctx.fillRect(8, 50, 240, 8); ctx.fillStyle = '#00e5ff'; ctx.fillRect(8, 50, 240 * this.prog, 8);
     this.screenTex.needsUpdate = true;
   }
-  say(text) { try { if (this.g.settings?.voice !== false) this.g.announce?.(text); } catch { /* geen spraak */ } }
-  beep() { try { this.g.audio?.beep?.(); } catch { /* geen geluid */ } }
+  say(text) { try { this.g.sounds?.chime(); if (this.g.settings?.voice !== false) setTimeout(() => this.g.announce?.(text), 900); } catch { /* geen spraak */ } } // 17.0: omroepgong eerst
+  beep() { try { this.g.sounds?.doorWarn(); } catch { /* geen geluid */ } }
   vAt(s) { const c = this.cum; let lo = 0, hi = c.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (c[m] <= s) lo = m; else hi = m; } return this.vlim[lo]; }
   inside(p) { return this.insideCab(p); }
   localOf(p) { const q = this.posAt(this.s), dx = p.x - q.x, dz = p.z - q.z, c = Math.cos(q.yaw), s = Math.sin(q.yaw); return { x: dx * c - dz * s, z: dx * s + dz * c }; }
