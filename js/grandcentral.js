@@ -45,6 +45,7 @@ export const TRAM_Z0 = 46 * T;                                             // la
 export const TRAM = { u0: 4700, r0: 4750, r1: 4850, f0: 4980, p0: 5040, p1: 5200, f1: 5260, e0: 5262, e1: 5362, u1: 5362, row: G - 10 };
 export const TRAM_TRACKS = [-27, -20, -15, -8, -3, 4, 9, 16, 21, 28].map((o, i) => ({ n: i + 1, o, grp: i < 5 ? 'N' : 'S' }));
 export const TRAM_MAIN = { N: -2, S: 1 };
+const TRAM_COLOR = { 1: B.PAINT_RED, 2: B.PAINT_BLUE, 3: B.PAINT_GREEN, 4: B.PAINT_ORANGE, 5: B.PAINT_YELLOW }; // 17.0: perronkleur
 export const TRAM_PLATS = [0, 1, 2, 3, 4].map(q => ({ n: q + 1, o0: TRAM_TRACKS[2 * q].o + 2, o1: TRAM_TRACKS[2 * q + 1].o - 2 }));
 // trappen naar de straat: perron 1 onder de boulevard, 2 onder de noordstoep, 3 onder de middenberm, 4 onder de zuidstoep
 const TRAM_STAIR_O = { 1: -24, 2: -13, 3: 0, 4: 12 }, TRAM_STAIR_X = 5170; // in het voetgangersdeel van de Grand Boulevard
@@ -267,6 +268,12 @@ function platform(x, o, P, col) {
     return y;
   }
   if (s >= -1 && s < 11 && (o === P.o1 - 3 || o === P.o1)) { col[DECK + 2] = B.GLASS; return DECK + 2; }
+  // TERRANOVA 17.0: natuursteen in het midden van het perron, wagenpositieborden (sectoren A–F om de 68 m),
+  // informatiezuilen en een lichtlijn langs de perronrand
+  if (o === c0 || o === c1) col[DECK + 1] = (x % 4 < 2) ? B.MARBLE : B.GRANITE;
+  if (o === c1 && (x - PX0) % 68 === 34) { col[DECK + 2] = B.POST; col[DECK + 3] = B.POST; col[DECK + 4] = B.POST; col[DECK + 5] = B.SIGN; return DECK + 5; }
+  if (o === c0 && x % 48 === 16) { col[DECK + 2] = B.PANEL_DARK; col[DECK + 3] = B.TICKET; return DECK + 3; }        // informatiezuil met scherm
+  if ((o === P.o0 + 1 || o === P.o1 - 1) && x % 4 === 0) col[DECK + 1] = B.FACADE_LED;                              // lichtlijn
   // meubilair: banken, vertrekborden, perronnummers, lampen
   if ((o === c0 || o === c1) && x % 24 === 4) { col[DECK + 2] = B.BENCH; top = DECK + 2; }
   if (o === c1 + 1 && x % 48 === 28) { col[DECK + 2] = B.POST; col[DECK + 3] = B.POST; col[DECK + 4] = B.DEPARTURE_BOARD; top = DECK + 4; }
@@ -434,7 +441,16 @@ export function tramColumn(x, z, col) {
   const st = x >= U.f0 && x <= U.f1, w0 = st ? -30 : -5, w1 = st ? 31 : 3;
   if (o < w0 || o > w1) return 0;
   for (let y = G - 12; y <= G - 2; y++) col[y] = B.CONCRETE;
-  if (o === w0 || o === w1) { if (st && o === w0 && x % 8 === 0) col[G - 6] = B.SIGN; return G - 2; }
+  if (o === w0 || o === w1) {
+    if (st) {
+      // TERRANOVA 17.0: verlichte wandpanelen, een lichtlijn, grote schermen en lijnborden langs beide wanden
+      for (let y = G - 10; y <= G - 3; y++) col[y] = (x % 6 === 0) ? B.METAL : B.PANEL_WHITE;
+      col[G - 4] = B.FACADE_LED;
+      if (x % 40 >= 16 && x % 40 < 24) for (let y = G - 8; y <= G - 6; y++) col[y] = B.DEPARTURE_BOARD;
+      else if (x % 8 === 0) col[G - 7] = B.SIGN;
+    }
+    return G - 2;
+  }
   for (let y = row; y <= G - 3; y++) col[y] = 0;
   col[row] = B.BALLAST; col[row - 1] = B.CONCRETE;
   let near = 1e9, nk = 0; for (let k = 0; k < 10; k++) { const c = tramO(k, x), d = Math.abs(o - c); if (d < near) { near = d; nk = k; } }
@@ -444,6 +460,9 @@ export function tramColumn(x, z, col) {
     const P = TRAM_PLATS.find(p => o >= p.o0 && o <= p.o1);
     if (P) {
       const edge = o === P.o0 || o === P.o1; col[row] = edge && (x & 3) === 0 ? B.LINE_YELLOW : B.TILE;
+      // lijnkleur per perron (strook langs de rand), lichtlijn in het plafond boven het midden
+      if (o === P.o0 + 1 || o === P.o1 - 1) col[row] = TRAM_COLOR[P.n] || B.TILE;
+      if (o === P.o0 + 2 && x % 2 === 0) col[G - 2] = B.FACADE_LED;
       // trappen naar de straat: perron 1 (boulevard), 2 (noordstoep), 3 (middenberm), 4 (zuidstoep), 5 (noordingang)
       const s = x - TRAM_STAIR_X, mid = TRAM_STAIR_O[P.n];
       if (s >= 0 && s < 10 && (o === mid || o === mid + 1) && P.n !== 5) { const y = G - 10 + (9 - s); for (let yy = row; yy <= G - 1; yy++) col[yy] = yy <= y ? (yy === y ? B.TILE : B.CONCRETE) : 0; if (y >= G - 1) col[G - 1] = B.TILE; return G - 1; }
@@ -479,7 +498,16 @@ export function m2Column(x, z, col) {
   if (o < w0 || o > w1) return;
   const R = M2_ROW, hallTop = (S || inGcSt) ? R + 9 : R + 6;
   for (let y = R - 1; y <= hallTop + 1; y++) col[y] = B.CONCRETE;
-  if (o === w0 || o === w1 || z < M2_Z0 || z > M2_Z1) { if ((S || inGcSt) && (o === w0 || o === w1) && z % 8 === 0) col[R + 4] = B.SIGN; return; }
+  if (o === w0 || o === w1 || z < M2_Z0 || z > M2_Z1) {
+    if (inGcSt && (o === w0 || o === w1) && z >= M2_GC.p0 - 8 && z <= M2_GC.p1 + 8) {
+      // TERRANOVA 17.0 (Grand Central −2): marmeren wanden, lichtlijn, lijnkaarten en grote schermen
+      for (let y = R + 1; y <= hallTop - 1; y++) col[y] = (z % 8 === 0) ? B.METAL : B.MARBLE;
+      col[R + 6] = B.FACADE_LED;
+      if (z % 32 >= 12 && z % 32 < 20) for (let y = R + 3; y <= R + 4; y++) col[y] = B.DEPARTURE_BOARD;
+      else if (z % 8 === 4) col[R + 3] = B.SIGN;                                       // lijnkaart M2
+    } else if ((S || inGcSt) && (o === w0 || o === w1) && z % 8 === 0) col[R + 4] = B.SIGN;
+    return;
+  }
   for (let y = R + 1; y <= hallTop; y++) col[y] = 0;
   col[R] = B.BALLAST;
   let near = 1e9, nk = 0; for (let k = 0; k < 6; k++) { const c = m2O(k, z), d = Math.abs(o - c); if (d < near) { near = d; nk = k; } }
@@ -490,6 +518,11 @@ export function m2Column(x, z, col) {
   else if (S && o >= -2 && o <= 3) P = { n: 1, o0: -2, o1: 3 };
   if (!P) return;
   col[R + 1] = (o === P.o0 || o === P.o1) && (z & 3) === 0 ? B.LINE_YELLOW : B.TILE; col[R] = B.CONCRETE;
+  if (inGcSt) { // 17.0: natuursteen op de perrons van Grand Central, lijnkleur M2 langs de rand, lichtlijnen in het plafond
+    if (o > P.o0 + 1 && o < P.o1 - 1) col[R + 1] = (z % 6 < 3) ? B.MARBLE : B.GRANITE;
+    if (o === P.o0 + 1 || o === P.o1 - 1) col[R + 1] = B.PAINT_ORANGE;
+    if (o === P.o0 + 2 && z % 2 === 0) col[hallTop] = B.FACADE_LED;
+  }
   const mid = P.o0 + 2;
   if (o === mid && z % 16 === 8) col[R + 2] = B.BENCH;
   if (o === mid + 1 && z % 32 === 4) { col[R + 2] = B.POST; col[R + 3] = B.DEPARTURE_BOARD; }
