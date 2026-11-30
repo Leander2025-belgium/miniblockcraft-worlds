@@ -10,7 +10,8 @@ import { METRO_LEAVES, buildModels, CAR_COLORS, BUS_COLORS, TRAM_COLORS, METRO_C
 const NET_OF = { car: 'road', carM: 'road', walk: 'walk', tram: 'tram', train: 'rail', boat: 'water', boatL: 'water', sea: 'sea', metro: 'metro' };
 import { SHIP_TYPES, shipTypeFor } from './vessel.js';
 import { periodOfHour, scaled, DWELL, HEADWAY } from './service.js';
-const RANGE = 430;          // verkeer rond de speler
+const RANGE = 430;
+const BOX_DIM = { car: [1.8, 1.45], bus: [2.55, 3.1], tram: [2.4, 3.3], train: [2.9, 4.0], metro: [2.8, 3.5] }; // 17.0: vorm ver weg (breedte, hoogte)          // verkeer rond de speler
 const GAUGE = 1.435 / 2;    // halve spoorbreedte
 
 // ---------- netwerk ----------
@@ -1031,7 +1032,10 @@ export class Traffic {
     for (const m of Object.values(this.meshes)) { m.n = 0; m.nHi = 0; m.nLo = 0; }
     if (this.warnMesh) this.warnMesh.count = 0;
     this.signUsed = 0;
-    this.lodStat = { vol: 0, licht: 0 };
+    this.lodStat = { vol: 0, licht: 0, blok: 0 };
+    // TERRANOVA 17.0: derde LOD-niveau voor ver weg: één eenvoudige gekleurde vorm per wagon of carrosserie
+    if (!this.boxMesh) { const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2500); bm.count = 0; bm.frustumCulled = false; this.group.add(bm); this.boxMesh = bm; }
+    this.boxN = 0;
     // koplampbundels op het wegdek ('s nachts, TERRANOVA 15): één doorzichtig vlak per voertuig, additief, één tekenopdracht
     if (!this.beams) {
       const g = new THREE.PlaneGeometry(3.4, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, 5.2);
@@ -1091,7 +1095,7 @@ export class Traffic {
       const cov = this.coverLight(a, h, light);
       // voertuig-LOD: vanaf ±70 m de versie zonder interieur (met marge, zodat hij niet heen en weer springt);
       // het voertuig waarin of waarmee de speler rijdt altijd volledig
-      { const d = Math.hypot(h.x - player.x, h.z - player.z); a.lodFar = !a.player && !a.rider && (a.lodFar ? d > 62 : d > 72); }
+      { const d = Math.hypot(h.x - player.x, h.z - player.z); a.lodFar = !a.player && !a.rider && (a.lodFar ? d > 62 : d > 72); a.lodBox = a.lodFar && BOX_DIM[a.kind] && (a.lodBox ? d > 210 : d > 230); }
       const lift = a.kind === 'train' || a.kind === 'metro' ? 0.2 : a.kind === 'tram' ? 0.05 : 0;
       if (a.emergency === undefined) a.emergency = a.secs && a.secs[0] && ['police', 'ambulance', 'fire'].includes(a.secs[0].m) ? a.secs[0].m : null;
       // deuren open bij een halte (AI) of als de bestuurder ze opent
@@ -1100,6 +1104,13 @@ export class Traffic {
       a.doorsOpen = doorsOpen; a.doorF = Math.max(0, Math.min(1, (a.doorF || 0) + (doorsOpen ? 1 : -1) * (this.dt || 0.016) / 1.4));
       for (const s of a.secs) {
         const M = this.meshes[s.m];
+        if (a.lodBox && this.boxN < 2500) { // ver weg: alleen een vorm met de afmetingen en kleur van het voertuig
+          const f = this.behind(a, s.off - s.len / 2 + 0.3, A), b = this.behind(a, s.off + s.len / 2 - 0.3, Bp), [w, hh] = BOX_DIM[a.kind];
+          this.e.set(-Math.atan2(f.y - b.y, Math.hypot(f.x - b.x, f.z - b.z) || 1), Math.atan2(f.x - b.x, f.z - b.z), 0); this.q.setFromEuler(this.e);
+          this.v.set((f.x + b.x) / 2, (f.y + b.y) / 2 + lift, (f.z + b.z) / 2); this.s.set(w, hh, s.len - 0.4);
+          const j = this.boxN++; this.boxMesh.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); this.boxMesh.setColorAt(j, this.c.setHex(a.color || 0xdddddd).multiply(cov)); this.lodStat.blok++;
+          continue;
+        }
         if (M.n >= M.max) continue;
         const bog = Math.max(0.5, s.len / 2 - 2);
         const f = this.behind(a, s.off - bog, A), fx = f.x, fy = f.y, fz = f.z;
@@ -1203,6 +1214,7 @@ export class Traffic {
       if (D && D.n < D.max) { const j = D.n++; for (const m of Object.values(D.set)) m.setMatrixAt(j, this.m4); }
     }
     if (this.warnMesh) this.warnMesh.instanceMatrix.needsUpdate = true;
+    if (this.boxMesh) { this.boxMesh.count = this.boxN; this.boxMesh.instanceMatrix.needsUpdate = true; if (this.boxMesh.instanceColor) this.boxMesh.instanceColor.needsUpdate = true; }
     if (this.signs) for (let i = this.signUsed; i < this.signs.length; i++) this.signs[i].visible = false;
     for (const M of Object.values(this.meshes)) for (const [kind, m] of Object.entries(M.set)) {
       m.count = !M.set.trimLo ? M.n : kind === 'trim' ? M.nHi : kind === 'trimLo' ? M.nLo : M.n;
