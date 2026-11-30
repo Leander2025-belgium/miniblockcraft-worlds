@@ -272,7 +272,7 @@ function platform(x, o, P, col) {
   // informatiezuilen en een lichtlijn langs de perronrand
   if (o === c0 || o === c1) col[DECK + 1] = (x % 4 < 2) ? B.MARBLE : B.GRANITE;
   if (o === c1 && (x - PX0) % 68 === 34) { col[DECK + 2] = B.POST; col[DECK + 3] = B.POST; col[DECK + 4] = B.POST; col[DECK + 5] = B.SIGN; return DECK + 5; }
-  if (o === c0 && x % 48 === 16) { col[DECK + 2] = B.PANEL_DARK; col[DECK + 3] = B.TICKET; return DECK + 3; }        // informatiezuil met scherm
+  if (o === c0 && x % 48 === 16) { col[DECK + 2] = B.PANEL_DARK; col[DECK + 3] = B.TICKET; for (let y = DECK + 4; y <= DECK + 6; y++) col[y] = B.POST; col[DECK + 7] = B.LAMP; return DECK + 7; } // informatiezuil met scherm, paal tot de perronlamp
   if ((o === P.o0 + 1 || o === P.o1 - 1) && x % 4 === 0) col[DECK + 1] = B.FACADE_LED;                              // lichtlijn
   // meubilair: banken, vertrekborden, perronnummers, lampen
   if ((o === c0 || o === c1) && x % 24 === 4) { col[DECK + 2] = B.BENCH; top = DECK + 2; }
