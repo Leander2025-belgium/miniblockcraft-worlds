@@ -15,6 +15,7 @@ const checks = [
   ['Savegames 16.1: bewerkte stukken behouden, eigen blokken bij vernieuwen', 'tools/check-migratie.mjs'],
   ['16.2: unieke winkelnamen, treinlijnen met vast spoor, bewoners winkelen, Galleria-schil', 'tools/check-162.mjs'],
   ['17.0: vier treinlijnen, galerijen en hal van Grand Central, winkelgedrag, hyperloop in het midden van de buis', 'tools/check-17.mjs'],
+  ['17.0: carrières piloot, vrachtwagen en scheepskapitein (diensten, rijbewijzen, uitdagingen)', 'tools/check-carriere17.mjs'],
   ['Megatower Grand Central: 22/10/6 perronsporen bereikbaar, vrijprofiel, liften, winkels, hyperloopbuis', 'tools/check-grandcentral.mjs'],
   ['Megatower City: lanen, gaten, bruggen, sporen, determinisme', 'tools/check-megacity.mjs'],
   ['Diepe ondergrond: geen achtergebleven rots in tunnels', 'tools/check-underground.mjs'],
