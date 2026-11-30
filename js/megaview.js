@@ -7,6 +7,7 @@ import { buildingAt, interiorBlock, metroStationAt, MEGA_HALL, METRO_Z } from '.
 import { centraalBoard, departures } from './megaplan.js';
 import { gcPlace, inGC, HYPER, RAIL_Z as GC_RZ, M2_X, PLATFORMS } from './grandcentral.js';
 import { Hyperloop } from './hyperloop.js';
+import { Diners } from './diners.js';
 import { periodOfHour, PERIOD_LABEL, DWELL, HEADWAY } from './service.js';
 import { LIFTS, floorY, floorAt, floorLabel, roomAt, CX, CZ, zoneOf, ZONE_NAMES, inTowerBox, F_MIN } from './megatower.js';
 
@@ -57,9 +58,10 @@ export class MegaView {
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v3 = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
     this.doorsDirty = true; this.doorT = 0; this.room = null; this.panelFor = null; this.opened = new Map();
     this.makePanel();
-    try { this.hyper = new Hyperloop(g); } catch (e) { console.error(e); this.hyper = null; } // hyperloop Grand Central ↔ Luchthaven (TERRANOVA 16.1)
+    try { this.hyper = new Hyperloop(g); } catch (e) { console.error(e); this.hyper = null; }
+    try { this.diners = new Diners(g); } catch (e) { console.error(e); this.diners = null; } // 17.0: personeel en klanten in de horeca van Grand Central // hyperloop Grand Central ↔ Luchthaven (TERRANOVA 16.1)
   }
-  dispose() { this.hyper?.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent(); this.panel?.remove(); this.rideHud?.remove(); }
+  dispose() { this.hyper?.dispose(); this.diners?.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent(); this.panel?.remove(); this.rideHud?.remove(); }
 
   // ---------- botsingen: gesloten liftdeuren en de vloer van de cabine ----------
   solid(x, y, z) {
@@ -114,6 +116,7 @@ export class MegaView {
   update(dt) {
     const g = this.g, p = g.player.pos;
     if (this.hyper) this.hyper.update(dt);
+    if (this.diners) this.diners.update(dt);
     this.updateNav();
     const near = inTowerBox(p.x, p.z) || Math.hypot(p.x - CX, p.z - CZ) < 120;
     for (let i = 0; i < this.S.length; i++) {

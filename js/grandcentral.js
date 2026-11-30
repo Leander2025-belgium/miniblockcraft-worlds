@@ -106,7 +106,7 @@ export const HALL_SHOPS = {
   west: planRow(HALL.o1 - HALL.o0 - 1, ['supermarkt', 'bakker', 'cafe', 'kleding', 'boek', 'restaurant', 'loket', 'toiletten', 'elektronica', 'fastfood', 'kluizen', 'apotheek'], 4401, used),
   east: planRow(HALL.o1 - HALL.o0 - 1, ['restaurant', 'cafe', 'kleding', 'telefoon', 'chocolade', 'kluizen', 'toiletten', 'cadeau', 'fastfood', 'parfum', 'cafe'], 4402, used),
 };
-const SHOP_D = 16;
+export const SHOP_D = 16;
 // TERRANOVA 17.0: galerijen (+1 · +6 m) boven de winkelrijen langs beide lange wanden: west een premium winkelgalerij,
 // oost restaurants met een terras boven de hal. Trappen, roltrappen en panoramische glazen liften aan de galerijrand.
 export const GAL = { y: HALL.floor + 6, w: 6, stairs: [-34, 26], lift: 4 };     // vloerrij (je staat op y + 1), loopstrook, trappen (o), lift (o)

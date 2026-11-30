@@ -12,6 +12,7 @@ const CAMS = [
   { id: 'stationshal', hour: 13, cam: [5184, 138.7, 5930, 5184, 148, 6016] },
   { id: 'hal-galerij', hour: 13, cam: [5121, 144.7, 6006, 5205, 140, 6026] },
   { id: 'galleria', hour: 13, cam: [5376, 121.7, 5600, 5440, 126, 5600] },
+  { id: 'terras', hour: 13, cam: [5245.5, 144.7, 6000, 5245, 143, 6030] },
   { id: 'avond-toren', hour: 20, cam: [4300, 320, 5800, 5184, 620, 5184] },
 ].filter(c => !process.env.ONLY || process.env.ONLY.split(',').includes(c.id));
 (async () => {

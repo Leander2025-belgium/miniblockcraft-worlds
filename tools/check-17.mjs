@@ -49,6 +49,13 @@ let galBezoek = 0;
 for (const n of S.shopIndex().keys()) { const c = S.shoppersAt(n, 17.5, 2); winkels++; nu += c.nu; vandaag += c.vandaag; omzet += c.omzet; if (gal.has(n)) galBezoek += c.vandaag; }
 R.winkelgedrag = { winkelsMetVasteKlanten: winkels, nuInWinkel_1730: nu, bezoekenVandaag: vandaag, virtueleOmzetTot1730: omzet, galerijBezoeken: galBezoek };
 ok(nu > 100 && vandaag > 1000 && galBezoek > 0, 'te weinig winkelbezoek: ' + JSON.stringify(R.winkelgedrag));
+// personeel en klanten in de horeca (js/diners.js): stoelen en toonbanken uit de echte inrichting
+{ const { dinerSpots, mealRush } = await import('../js/diners.js'); const D = dinerSpots();
+  R.horeca = { stoelen: D.seats.length, personeelsplekken: D.staff.length, obers: D.waiters.length, drukte: [8, 10, 12.8, 16, 19.3, 23].map(h => +mealRush(h).toFixed(2)) };
+  ok(D.seats.length >= 60 && D.staff.length >= 8 && D.waiters.length > 0, 'te weinig plaatsen voor klanten of personeel: ' + JSON.stringify(R.horeca));
+  ok(mealRush(12.8) > mealRush(16) && mealRush(19.3) > mealRush(10), 'drukte volgt de maaltijden niet');
+  const c = new Uint16Array(400); let fout = 0; for (const s of D.seats.slice(0, 40)) { c.fill(0); gcUpper(Math.floor(s.x), Math.floor(s.z), c); if (c[s.y] !== B.CHAIR) fout++; }
+  ok(fout === 0, `${fout} klanten zitten niet op een stoel`); }
 // hyperloop: midden van de buis, deuren voor de schermopeningen
 const P0 = hyperPath()[0];
 R.hyperloop = { padZ: P0[2] - RAIL_Z, buisMidden: HYPER.A.o + 0.5, dok: HYPER.A.dock };
