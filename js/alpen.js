@@ -7,7 +7,7 @@ import { B } from './blocks.js';
 import { hash, noise, placeTree } from './city.js';
 import * as OLDM from './mountain.js';
 import { rawHeight, OX, OZ, OLD, W, G, fbm, sstep, PATCHES, HEMEL } from './alpen-terrain.js';
-import { LINES, LINE, STATIONS_ALL, TRACK, BED, NET } from './alpen-net.js';
+import { LINES, LINE, STATIONS_ALL, TRACK, BED, NET, nearLines } from './alpen-net.js';
 
 export { OX, OZ, G, LINES, LINE, STATIONS_ALL, HEMEL, PATCHES };
 export const T = 128, MW = W, ML = W;
@@ -764,6 +764,48 @@ function roadColumn(x, z, col, top) {
   return -1;
 }
 
+// ---------- bergmeren (TERRANOVA 17.0): kleine meren in een uitgeschuurde kom boven het bos ----------
+// Plekken worden vanzelf gekozen: vrij vlak (weinig hoogteverschil rond de plek), tussen 1300 en 2600 m, ver van
+// spoor, dorpen, kabelbanen, wandelpaden en de oude Reuzenberg. Het water ligt net onder de laagste oever; aan de
+// hogere kant wordt een kom uitgegraven met een schuine wand (zoals een kaar), zodat er geen loodrechte muur ontstaat.
+export const TARNS = [];
+{
+  const NAMES = ['Gemsmeer', 'Steenbokmeer', 'Edelweissmeer', 'Kristalmeer', 'Arendsmeer', 'Wolkenkom', 'Zilvermeer', 'Murmeldiermeer', 'Blauwmeer', 'Hoornmeer', 'Sterrenmeer', 'Ijsmeer'];
+  const cand = [];
+  for (let z = 1500; z < ML - 1500; z += 600) for (let x = 1500; x < MW - 1500; x += 600) {
+    const jx = x + (hash(x, z, 701) - 0.5) * 400, jz = z + (hash(x, z, 702) - 0.5) * 400;
+    if (dOld(jx, jz) < 3200) continue;
+    const h = rawHeight(jx, jz); if (h < 1200 || h > 2700) continue;
+    const r = 110 + hash(jx, jz, 703) * 60; let lo = 1e9, hi = -1e9;
+    for (let a = 0; a < 16; a++) { const t = a / 16 * Math.PI * 2, v = rawHeight(jx + Math.cos(t) * r * 1.6, jz + Math.sin(t) * r * 1.6); lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    if (hi - lo > 75) continue;
+    cand.push({ x: jx, z: jz, r, spread: hi - lo });
+  }
+  cand.sort((a, b) => a.spread - b.spread);
+  const far = (q) => TARNS.every(t => Math.hypot(t.x - q.x, t.z - q.z) > 3500) && LAKES.every(l => Math.hypot(l.x - q.x, l.z - q.z) > 2000)
+    && TOWNS.every(t => Math.hypot(t.x - q.x, t.z - q.z) > 1300) && !nearLines(q.x, q.z, 450).length
+    && LIFTS.every(L => { const vx = L.bx - L.ax, vz = L.bz - L.az, L2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((q.x - L.ax) * vx + (q.z - L.az) * vz) / L2)); return Math.hypot(q.x - L.ax - vx * t, q.z - L.az - vz * t) > 400; });
+  const trailFree = (q) => { for (let a = 0; a < 24; a++) for (const k of [0, 0.3, 0.6, 0.9, 1.2, 1.5, 1.8, 2.1]) { const t = a / 24 * Math.PI * 2, x = q.x + Math.cos(t) * q.r * k, z = q.z + Math.sin(t) * q.r * k; if (trailNear(x, z) || bldAt(x, z, 12) || roadAt(x, z) || nearLines(x, z, 70).length) return false; } return true; };
+  for (const q of cand) {
+    if (TARNS.length >= NAMES.length) break;
+    if (!far(q) || !trailFree(q)) continue;
+    const rx = q.r * (0.85 + hash(q.x, q.z, 704) * 0.15), rz = q.r * (0.85 + hash(q.x, q.z, 705) * 0.15), rot = hash(q.x, q.z, 706) * Math.PI;
+    let lo = 1e9; for (let a = 0; a < 24; a++) { const t = a / 24 * Math.PI * 2; lo = Math.min(lo, natural(q.x + Math.cos(t) * rx, q.z + Math.sin(t) * rz)); }
+    TARNS.push({ name: NAMES[TARNS.length], x: q.x, z: q.z, rx, rz, rot, level: Math.round(G + lo - 1) });
+  }
+}
+const tarnGrid = new Grid(512);
+for (const t of TARNS) tarnGrid.add(t, t.x - t.rx * 2.2, t.z - t.rz * 2.2, t.x + t.rx * 2.2, t.z + t.rz * 2.2);
+function tarnAt(x, z) { for (const t of tarnGrid.at(x, z)) { const c = Math.cos(t.rot), s = Math.sin(t.rot), dx = x - t.x, dz = z - t.z, u = (dx * c + dz * s) / t.rx, v = (-dx * s + dz * c) / t.rz, d = Math.hypot(u, v); if (d < 2.05) return [t, d]; } return null; }
+// rotsblokken: in een raster van 9 m hoogstens één blok, vaker boven de boomgrens
+function boulderAt(x, z, h, zone) {
+  const S = 9, cx = Math.floor(x / S), cz = Math.floor(z / S), p = zone === 2 ? 0.22 : zone === 1 ? 0.09 : 0.025;
+  if (hash(cx, cz, 731) >= p) return 0;
+  const bx = cx * S + 2 + hash(cx, cz, 732) * (S - 4), bz = cz * S + 2 + hash(cx, cz, 733) * (S - 4), r = 1.1 + hash(cx, cz, 734) * (zone === 2 ? 2.2 : 1.5);
+  const d = Math.hypot(x + 0.5 - bx, z + 0.5 - bz); if (d > r) return 0;
+  return Math.max(1, Math.round(Math.sqrt(r * r - d * d) * (0.75 + hash(cx, cz, 735) * 0.3)));
+}
+
 function fillColumnNew(x, z, col, slope, ctx, hs) {
   treeKind = 0;
   const h = hs, top = Math.round(G + h);
@@ -776,6 +818,28 @@ function fillColumnNew(x, z, col, slope, ctx, hs) {
     col[top] = hash(x, z, 5) < 0.5 ? B.SAND : B.GRAVEL;
     for (let y = top + 1; y <= lk[0].level; y++) col[y] = B.WATER;
     return lk[0].level;
+  }
+  // bergmeer: kom uitgraven, water tot het peil, oever met een schuine wand
+  const tn = TARNS.length ? tarnAt(x, z) : null;
+  if (tn) {
+    const [t, d] = tn, lv = t.level;
+    if (d < 1) {
+      const bottom = Math.min(top, lv - 1 - Math.round(5 * (1 - d * d)));
+      for (let y = 1; y <= bottom; y++) col[y] = y >= bottom - 1 ? (hash(x, z, 741) < 0.5 ? B.GRAVEL : B.STONE) : B.STONE;
+      for (let y = bottom + 1; y <= lv; y++) col[y] = B.WATER;
+      for (let y = lv + 1; y <= top + 2; y++) col[y] = 0;
+      return lv;
+    }
+    const cap = lv + Math.floor((d - 1) * Math.min(t.rx, t.rz) * 1.05);
+    if (top > cap) {
+      for (let y = cap + 1; y <= top + 2; y++) col[y] = 0;
+      for (let y = Math.max(1, cap - 2); y < cap; y++) col[y] = B.STONE;
+      col[cap] = d < 1.15 ? (hash(x, z, 742) < 0.6 ? B.SAND : B.GRAVEL) : (hash(x, z, 743) < 0.5 ? B.GRAVEL : strata(x, cap, z));
+      return cap;
+    }
+    // lage oever: een dam van steen tot het peil, zodat het water niet weglekt
+    if (d < 1.3 && top < lv) { for (let y = top; y < lv; y++) col[y] = B.STONE; col[lv] = B.GRAVEL; return lv; }
+    if (d < 1.15 && top <= lv + 1) { col[top] = hash(x, z, 742) < 0.6 ? B.SAND : B.GRAVEL; return top; }
   }
   const rc = railColumn(x, z, col, top, ctx); if (rc >= 0) return rc;
   const b = bldAt(x, z); if (b) return buildingColumn(b, x, z, col, top);
@@ -808,6 +872,12 @@ function fillColumnNew(x, z, col, slope, ctx, hs) {
   if (lk && Math.abs(top - lk[0].level) <= 1) { col[top] = B.SAND; return top; }
   if (!snow && h > snowLine(x, z) - 220 && slope < 0.9 && noise(x / 16, z / 16, 91) > 0.66 - (h - snowLine(x, z) + 220) / 520) { col[top] = B.SNOW; return top; }
   if (snow) { col[top] = B.SNOW; if (slope < 0.6 && hash(x, z, 7) < 0.6) { col[top + 1] = B.SNOW; return top + 1; } return top; }
+  // TERRANOVA 17.0: rotsblokken (vaker boven de boomgrens) en puinhellingen onder steile wanden
+  if (!ctx.noTree(x, z) && slope < 1.3 && !(tn && tn[1] < 1.4)) {
+    const bh = boulderAt(x, z, h, rock ? 2 : meadow ? 1 : 0);
+    if (bh) { for (let y = top + 1; y <= top + bh; y++) col[y] = y === top + bh && !rock && hash(x, z, 736) < 0.35 ? B.GRAVEL : strata(x, y, z); return top + bh; }
+  }
+  if (!rock && h > treeLine(x, z) - 120 && slope > 0.8 && noise(x / 11, z / 11, 744) > 0.35) { col[top] = hash(x, z, 745) < 0.55 ? B.GRAVEL : B.COBBLE; return top; }
   if (rock) { col[top] = noise(x / 7, z / 7, 8) < 0.22 ? B.GRAVEL : strata(x, top, z); if (hash(x, z, 9) < 0.004) treeKind = 4; return top; }
   col[top] = B.GRASS;
   // dichtbij gebouwen, wegen en spoor geen bomen
@@ -1037,6 +1107,7 @@ export const PLACES = [
   ['Zugspitze (2962 m)', Math.round(PZ.px), Math.round(PZ.pz)], ['Matterhorn (4478 m)', Math.round(PM.px), Math.round(PM.pz)],
   ['Mont Blanc (4808 m)', Math.round(PB.px), Math.round(PB.pz)], ['Hemelhoorn (5000 m)', HEMEL.x, HEMEL.z],
   ...LAKES.map(l => [l.name, Math.round(l.x), Math.round(l.z - l.rz - 30)]),
+  ...TARNS.map(l => [l.name, Math.round(l.x), Math.round(l.z - l.rz - 20)]),
   ...LIFTS.map(L => [L.top, Math.round(L.bx), Math.round(L.bz)]),
 ];
 export const SPAWN = { x: OLDM.SPAWN.x + OX, y: OLDM.SPAWN.y, z: OLDM.SPAWN.z + OZ };
