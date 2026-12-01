@@ -1,5 +1,52 @@
 # Changelog
 
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-12-01 — branch `terranova-17` (ronde 3)
+
+### Nieuw
+- 🚆 Zelfgebouwd spoor in de bouwwereld wordt door treinen gebruikt, met een controle op het vrijprofiel.
+- 🧳 Wandelaars met rolkoffers; figuren die omkijken en ademen; restaurantklanten die eten, obers met een dienblad.
+- 🏞 Rivierpromenade met banken, lantaarns en terrassen; wijknamen op de kaart van Megatower City.
+- 🗺 Wereldkaarten in het hoofdmenu, plus "Verder spelen".
+
+### Niet gedaan
+- Alpen en OSM-steden, het nieuwe treinmodel, en een meting op een echte GPU of telefoon.
+
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-30a — branch `terranova-17` (ronde 2)
+
+### Nieuw
+- 🚉 Perrons met wagenpositieborden en informatiezuilen; tram −1 en metro −2 met verlichte wanden, schermen en lijnkleuren.
+- 🍽 Personeel en klanten in de restaurants, cafés en op het terras van Grand Central (drukte volgt het uur).
+- 🌙 Grand Central 's avonds warm verlicht (hal, perronkap, ingang, onderdoorgang, hyperloopterminals).
+- 🏙 Megatower: kroon met dichtere vinnen en lichtbanden, glazen uitkijkrand op het observatieplatform.
+- 🔊 Gemurmel in station en horeca, zoem in de hyperloop, omroepgong, deurwaarschuwing, vliegtuigen bij de luchthaven.
+- 👷 Carrières piloot, vrachtwagenchauffeur en scheepskapitein met eigen brevet en uitdaging.
+- 👥 Multiplayer: bouwer of kijker (bouwwachtwoord), voertuigen van andere spelers, vanzelf opnieuw verbinden.
+- 🛣 Zelfgebouwde wegen in de bouwwereld worden door het verkeer gebruikt (rijstroken, kruispunten, hellingen, melding).
+- 👪 Bewoners met gezinnen, collega's die samen lunchen, stationsmedewerkers.
+- 🚗 Remlichten en richtingaanwijzers; voertuigen ver weg als eenvoudige vorm (derde LOD-niveau).
+- 🌲 Wildernis met dorpen, grindwegen, bruggen en uitkijktorens.
+
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-29b — branch `terranova-17`
+
+Eerste ronde van de 17.0-opdracht: hyperloop, grafische engine, stationshal. Grote delen van de opdracht zijn nog niet
+gebouwd; zie [`docs/terranova-17.md`](docs/terranova-17.md) voor wat er is, wat gedeeltelijk is en wat ontbreekt.
+
+### Nieuw
+- 🚄 Hyperloop: holle capsule met echte schuifdeuren, stoelen, ramen en schermen; normaal instappen, plaats nemen, meerijden
+  (lopen in de capsule, vier camera's met V, rit-HUD, omroep) en uitstappen; knop ✋ als alternatief op de telefoon.
+- 🎨 Grafische engine: microfacet-glans en omgevingsweerspiegeling per materiaal, glas van verre torens weerspiegelt,
+  zachtere schaduwen; nabewerking (ambient occlusion, gloed, kleurcorrectie) voor Ultra en het nieuwe profiel Cinematic.
+- 🚉 Stationshal Grand Central: diagriddak, galerijen met premium winkels en restaurants met terras, trappen, roltrappen
+  en panoramische liften, stationsklok, fonteinen, binnenbomen.
+- 🚆 Vier treinlijnen met eigen perronsporen: hogesnelheidstrein, Intercity, Sprinter, regionale trein.
+- 🛍 In een winkel: hoeveel bewoners er nu winkelen en vandaag kwamen.
+- 💾 Generator Megatower City versie 8; bewerkte stukken op versie 6 of 7 kunnen met back-up vernieuwd worden.
+
+### Opgelost
+- Je kon niet normaal in de hyperloop stappen (gesloten doos, deuren naast de schermopeningen, capsule scheef in de buis).
+- Automatisch opstappen haalde een volle trede niet (trappen van blokken zonder zelf te springen).
+- Bank boven de bovenste trede van de luchthaventerminal; seinpalen van 16.2 tekenden zwart.
+
 ## TERRANOVA 16.2 (ontwikkelversie) · 2026-11-29a — branch `terranova-16.2`
 
 Open punten uit 16.1. Details en grenzen: [`docs/terranova-16.2.md`](docs/terranova-16.2.md).

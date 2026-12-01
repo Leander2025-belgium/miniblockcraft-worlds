@@ -15,7 +15,7 @@ export const DEFAULT_SEED = 1616;
 export const META = {
   id: 'wildernis', name: 'Wildernis', kind: 'proc', tile: T,
   tilesX: TILES, tilesZ: TILES, tiles: TILES,
-  ground: G, version: 1, superTiles: 4, miniStep: 2, groundColor: [0.36, 0.5, 0.28], maxH: 520, wildernis: true,
+  ground: G, version: 2, superTiles: 4, miniStep: 2, groundColor: [0.36, 0.5, 0.28], maxH: 520, wildernis: true, // 17.0: versie 2 (dorpen, wegen, bruggen, torens)
 };
 // ID met een eigen zaadgetal: 'wildernis' (standaard) of 'wildernis-<getal>'
 export function seedFromId(id) { const m = /^wildernis-(\d{1,9})$/.exec(String(id || '')); return m ? +m[1] : DEFAULT_SEED; }
@@ -96,7 +96,105 @@ function biomeOf(x, z, h, river, seed) {
   return 'grasland';
 }
 export function groundAt(x, z, seed = DEFAULT_SEED) { return G + Math.max(-1, Math.round(terrain(x, z, seed).h)); }
-export function zoneName(x, z, seed = DEFAULT_SEED) { return BIOMES[biomeAt(x, z, seed)]; }
+export function zoneName(x, z, seed = DEFAULT_SEED) { const v = villageNear(x, z, seed, 60); if (v) return 'Dorp ' + v.name; const t = towerNear(x, z, seed, 20); if (t) return 'Uitkijktoren ' + t.name; return BIOMES[biomeAt(x, z, seed)]; }
+
+// ---------- TERRANOVA 17.0: dorpen, wegen, bruggen en uitkijktorens ----------
+// Per vak van 1024 m hoogstens één dorp, op vlak genoeg grasland, bos of steppe boven zeeniveau; dorpen zijn met hun
+// buur naar het oosten en het zuiden verbonden door een grindweg (houten brug over water). Uitkijktorens op een
+// heuveltop per vak van 512 m (ontdekkingsplekken). Alles deterministisch per zaadgetal.
+const VC = 1024, VILLAGE_NAMES = ['Eikendal', 'Beekhoven', 'Heiderode', 'Veldhem', 'Lindegem', 'Rotsbeek', 'Varenwoud', 'Molenrode', 'Kreekdorp', 'Berkenhout', 'Zandhoven', 'Hoogveld', 'Dennenrode', 'Wilgenbroek', 'Klaverdam', 'Steenwijk'];
+const vCache = new Map();
+export function villages(seed = DEFAULT_SEED) {
+  if (vCache.has(seed)) return vCache.get(seed);
+  const n = SIZE / VC, out = new Map();
+  for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) {
+    const x = Math.round((cx + 0.25 + 0.5 * hash(cx, cz, seed + 301)) * VC), z = Math.round((cz + 0.25 + 0.5 * hash(cz, cx, seed + 302)) * VC);
+    const b = biomeAt(x, z, seed); if (!['grasland', 'loofbos', 'taiga', 'steppe'].includes(b)) continue;
+    let lo = 1e9, hi = -1e9; for (const [dx, dz] of [[0, 0], [-30, 0], [30, 0], [0, -30], [0, 30], [-22, -22], [22, 22], [-22, 22], [22, -22]]) { const g = groundAt(x + dx, z + dz, seed); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+    if (lo < G + 2 || hi - lo > 6 || hi > G + 70) continue;
+    out.set(cx + ',' + cz, { cx, cz, x, z, y: groundAt(x, z, seed), name: VILLAGE_NAMES[(cx * 7 + cz * 3 + seed) % VILLAGE_NAMES.length] });
+  }
+  vCache.set(seed, out); return out;
+}
+export function villageNear(x, z, seed = DEFAULT_SEED, r = 60) { for (const v of villages(seed).values()) if (Math.hypot(v.x - x, v.z - z) < r) return v; return null; }
+export function roadsOf(seed = DEFAULT_SEED) { const V = villages(seed), R = []; for (const v of V.values()) for (const [dx, dz] of [[1, 0], [0, 1]]) { const w = V.get((v.cx + dx) + ',' + (v.cz + dz)); if (w) R.push([v, w]); } return R; }
+const tCache = new Map();
+export function towers(seed = DEFAULT_SEED) {
+  if (tCache.has(seed)) return tCache.get(seed);
+  const out = [], C = 512, n = SIZE / C;
+  for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) {
+    if (hash(cx, cz, seed + 401) > 0.3) continue;
+    let best = null; for (let i = 0; i < 9; i++) { const x = cx * C + 60 + Math.floor(hash(i, cx * 31 + cz, seed + 402) * (C - 120)), z = cz * C + 60 + Math.floor(hash(cz * 31 + cx, i, seed + 403) * (C - 120)), g = groundAt(x, z, seed); if (!best || g > best.y) best = { x, z, y: g }; }
+    const b = biomeAt(best.x, best.z, seed); if (best.y < G + 25 || b === 'toppen' || b === 'zee' || b === 'rivier') continue;
+    let lo = 1e9, hi = -1e9; for (const [dx, dz] of [[-2, -2], [2, 2], [-2, 2], [2, -2]]) { const g = groundAt(best.x + dx, best.z + dz, seed); lo = Math.min(lo, g); hi = Math.max(hi, g); }
+    if (hi - lo > 3) continue;
+    out.push({ ...best, name: ['Arendsnest', 'Valkenhorst', 'Wolkenwacht', 'Zonnekop', 'Stormberg', 'Uilenhoek'][(cx + cz * 5) % 6] });
+  }
+  tCache.set(seed, out); return out;
+}
+export function towerNear(x, z, seed = DEFAULT_SEED, r = 20) { for (const t of towers(seed)) if (Math.hypot(t.x - x, t.z - z) < r) return t; return null; }
+// op een tegel zetten (na de bomen): wegen eerst, dan dorpen en torens; set(x, y, z, b, force) in tegelcoördinaten
+function settlements(X0, Z0, set, seed, st) {
+  const inT = (x, z) => x >= X0 - 40 && x < X0 + T + 40 && z >= Z0 - 40 && z < Z0 + T + 40;
+  // grindwegen tussen dorpen (3 m breed), brug over water
+  for (const [a, b] of roadsOf(seed)) {
+    const x0 = Math.min(a.x, b.x) - 4, x1 = Math.max(a.x, b.x) + 4, z0 = Math.min(a.z, b.z) - 4, z1 = Math.max(a.z, b.z) + 4;
+    if (x1 < X0 || x0 >= X0 + T || z1 < Z0 || z0 >= Z0 + T) continue;
+    const L = Math.hypot(b.x - a.x, b.z - a.z), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+    for (let s = 0; s <= L; s += 0.7) {
+      const cx = a.x + ux * s, cz = a.z + uz * s; if (!inT(cx, cz)) continue;
+      if (Math.hypot(cx - a.x, cz - a.z) < 34 || Math.hypot(cx - b.x, cz - b.z) < 34) continue; // in het dorp: het dorpsplein neemt het over
+      for (let w = -1.5; w <= 1.5; w += 0.7) {
+        const x = Math.floor(cx - uz * w), z = Math.floor(cz + ux * w), lx = x - X0, lz = z - Z0; if (lx < 0 || lz < 0 || lx >= T || lz >= T) continue;
+        const g = groundAt(x, z, seed);
+        if (g < G) { set(lx, G, lz, B.PLANKS, true); for (let y = G + 1; y <= G + 4; y++) set(lx, y, lz, 0, true); if (Math.abs(w) > 1.2 && (Math.floor(s) % 3 === 0)) set(lx, G + 1, lz, B.POST, true); st.brug++; }
+        else { set(lx, g, lz, B.GRAVEL, true); for (let y = g + 1; y <= g + 5; y++) set(lx, y, lz, 0, true); st.weg++; }
+      }
+    }
+  }
+  // dorpen: plein met waterput, een kring huizen
+  for (const v of villages(seed).values()) {
+    if (!inT(v.x, v.z)) continue;
+    for (let dz = -9; dz <= 9; dz++) for (let dx = -9; dx <= 9; dx++) { const r = Math.hypot(dx, dz); if (r > 9) continue; const lx = v.x + dx - X0, lz = v.z + dz - Z0; if (lx < 0 || lz < 0 || lx >= T || lz >= T) continue;
+      for (let y = v.y - 3; y < v.y; y++) set(lx, y, lz, B.STONE, true); set(lx, v.y, lz, r < 1.6 ? B.WATER : r < 2.6 ? B.COBBLE : B.GRAVEL, true); for (let y = v.y + 1; y <= v.y + 8; y++) set(lx, y, lz, 0, true);
+      if (r >= 1.6 && r < 2.6) set(lx, v.y + 1, lz, B.COBBLE, true); }
+    const nh = 6 + Math.floor(hash(v.cx, v.cz, seed + 311) * 5);
+    for (let i = 0; i < nh; i++) {
+      const ang = (i / nh) * Math.PI * 2 + hash(i, v.cx, seed + 312) * 0.3, rr = 18 + hash(i, v.cz, seed + 313) * 10;
+      const hx = Math.round(v.x + Math.cos(ang) * rr), hz = Math.round(v.z + Math.sin(ang) * rr), gy = groundAt(hx, hz, seed);
+      if (gy < G + 1) continue;
+      const wall = [B.PLANKS, B.BRICK, B.PLASTER_BEIGE, B.LIMESTONE][Math.floor(hash(hx, hz, seed + 314) * 4)], roof = hash(hz, hx, seed + 315) < 0.5 ? B.ROOF_RED : B.CLAY_ROOF;
+      const face = Math.abs(Math.cos(ang)) > Math.abs(Math.sin(ang)) ? (Math.cos(ang) > 0 ? 'w' : 'o') : (Math.sin(ang) > 0 ? 'n' : 'z'); // deur naar het plein
+      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+        const lx = hx + dx - X0, lz = hz + dz - Z0; if (lx < 0 || lz < 0 || lx >= T || lz >= T) continue;
+        const edge = Math.abs(dx) === 3 || Math.abs(dz) === 3;
+        for (let y = gy - 4; y < gy; y++) set(lx, y, lz, B.STONE, true); set(lx, gy, lz, edge ? B.COBBLE : B.PLANKS, true);
+        for (let y = gy + 1; y <= gy + 9; y++) set(lx, y, lz, 0, true);
+        const door = (face === 'w' && dx === -3 && dz === 0) || (face === 'o' && dx === 3 && dz === 0) || (face === 'n' && dz === -3 && dx === 0) || (face === 'z' && dz === 3 && dx === 0);
+        if (edge) for (let y = gy + 1; y <= gy + 3; y++) set(lx, y, lz, door ? (y === gy + 1 ? B.DOOR_SHUT : y === gy + 2 ? B.DOOR_SHUT_TOP : wall) : (y === gy + 2 && (dx === 0 || dz === 0) ? B.GLASS : wall), true);
+        const k = Math.max(Math.abs(dx), Math.abs(dz)); set(lx, gy + 4 + (3 - k), lz, roof, true); // piramidedak
+        if (!edge && dx === 1 && dz === 1) set(lx, gy + 1, lz, B.BED, true);
+        if (!edge && dx === -1 && dz === -1) set(lx, gy + 1, lz, B.TABLE, true);
+      }
+      st.huizen++;
+    }
+    st.dorpen++;
+  }
+  // uitkijktorens: 3 × 3 natuursteen, 12 m hoog, ladder binnen, platform met borstwering
+  for (const t of towers(seed)) {
+    if (!inT(t.x, t.z)) continue;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+      const lx = t.x + dx - X0, lz = t.z + dz - Z0; if (lx < 0 || lz < 0 || lx >= T || lz >= T) continue;
+      const ring = Math.max(Math.abs(dx), Math.abs(dz));
+      for (let y = t.y - 3; y <= t.y; y++) set(lx, y, lz, B.STONE, true);
+      if (ring <= 1) for (let y = t.y + 1; y <= t.y + 12; y++) set(lx, y, lz, dx === 0 && dz === 0 ? B.LADDER : (ring === 1 && !(dx === 0 && dz === 1 && y <= t.y + 2)) ? B.ASHLAR : 0, true);
+      set(lx, t.y + 13, lz, dx === 0 && dz === 0 ? B.LADDER : B.PLANKS, true);
+      if (ring === 2) set(lx, t.y + 14, lz, B.ASHLAR, true);
+      if (ring <= 1) for (let y = t.y + 14; y <= t.y + 16; y++) set(lx, y, lz, 0, true);
+    }
+    st.torens++;
+  }
+}
 // begin op droog grasland of bos zo dicht mogelijk bij het midden
 export function spawnFor(seed = DEFAULT_SEED) {
   for (let r = 0; r < 3000; r += 40) for (let a = 0; a < 16; a++) {
@@ -134,7 +232,7 @@ export function generateTile(tx, tz, seed = DEFAULT_SEED) {
   const H = Math.min(1024 - Y0, Math.ceil((hi + 28 - Y0) / 8) * 8);
   const vox = new Uint8Array(T * T * H);
   const set = (x, y, z, b, force) => { y -= Y0; if (x < 0 || z < 0 || x >= T || z >= T || y < 0 || y >= H) return; const k = (z * T + x) * H + y; if (!vox[k] || force) vox[k] = b; };
-  const trees = [], stats = { grot: 0, erts: 0, bomen: 0 };
+  const trees = [], stats = { grot: 0, erts: 0, bomen: 0, dorpen: 0, huizen: 0, weg: 0, brug: 0, torens: 0 };
   const caveSeed = (seed * 7) % 9973;
   for (let z = 0; z < T; z++) for (let x = 0; x < T; x++) {
     const i = z * T + x, surf = top[i], b = bio[i], gx = X0 + x, gz = Z0 + z, base = i * H;
@@ -200,6 +298,7 @@ export function generateTile(tx, tz, seed = DEFAULT_SEED) {
     else if (kind === 3) placeTreeVariety(x, z, gy, (x + X0) * 77 + (z + Z0) * 3 + 1, set, true);
     else if (kind === 4) cactus(x, z, gy, 2 + Math.floor(r * 3), set);
   }
+  settlements(X0, Z0, set, seed, stats); // 17.0: dorpen, wegen, bruggen, uitkijktorens
   const edge = new Int16Array(4 * T);
   for (let i = 0; i < T; i++) {
     edge[i] = groundAt(X0 - 1, Z0 + i, seed); edge[T + i] = groundAt(X0 + T, Z0 + i, seed);

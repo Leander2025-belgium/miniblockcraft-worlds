@@ -11,7 +11,7 @@
 //     (dienst afgerond, blokken geplaatst, bouwopdracht, haltes bediend, meegereden als passagier).
 //   - Statistieken.
 // Sandbox: niets in de game is afgesloten achter VC (de Zenvo-showroom in Greenisland bestond al).
-export const LICENSES = { bus: 'Rijbewijs D (bus)', tram: 'Trambrevet', metro: 'Metrobrevet', trein: 'Treinbestuurderslicentie', taxi: 'Taxivergunning' };
+export const LICENSES = { bus: 'Rijbewijs D (bus)', tram: 'Trambrevet', metro: 'Metrobrevet', trein: 'Treinbestuurderslicentie', taxi: 'Taxivergunning', vracht: 'Rijbewijs C (vrachtwagen)', piloot: 'Pilotenbrevet', schip: 'Vaarbewijs' }; // 17.0: drie nieuwe
 export const EXAM_PASS = 60;
 export const wage = (score, served) => Math.round(score * 0.6 + served * 6);
 export const TASK_PAY = { woning: 120, bushalte: 80, park: 100, appartement: 120, plein: 180, station: 250, weg: 140, spoorlijn: 200 };
@@ -24,6 +24,8 @@ const POOL = [
   { id: 'bouw60', text: 'Plaats 60 blokken', kind: 'place', need: 60, vc: 30, xp: 20 },
   { id: 'bouw200', text: 'Plaats 200 blokken', kind: 'place', need: 200, vc: 70, xp: 45 },
   { id: 'opdracht', text: 'Voltooi een bouwopdracht', kind: 'task', need: 1, vc: 80, xp: 50 },
+  { id: 'vlucht', text: 'Maak een vlucht als piloot (opstijgen, 3 km, landen)', kind: 'shift', of: 'piloot', need: 1, vc: 70, xp: 45 }, // 17.0
+  { id: 'vracht', text: 'Lever een vracht af', kind: 'shift', of: 'vracht', need: 1, vc: 50, xp: 30 },
   { id: 'passagier1', text: 'Rij 1 km mee als passagier', kind: 'ride', need: 1000, vc: 25, xp: 15 },
   { id: 'passagier3', text: 'Rij 3 km mee als passagier', kind: 'ride', need: 3000, vc: 55, xp: 30 },
 ];
@@ -57,7 +59,7 @@ export class Economy {
     const D = this.ensureDaily(), done = [];
     for (const it of D.items) {
       if (it.done) continue; const c = POOL.find(x => x.id === it.id); if (!c || c.kind !== kind) continue;
-      if (kind === 'shift') { if (c.min && (info.score || 0) < c.min) continue; if (c.of === 'bus' && info.kind !== 'bus') continue; if (c.of === 'rail' && info.kind === 'bus') continue; }
+      if (kind === 'shift') { if (c.min && (info.score || 0) < c.min) continue; if (c.of === 'bus' && info.kind !== 'bus') continue; if (c.of === 'rail' && !['tram', 'metro', 'trein'].includes(info.kind)) continue; if (c.of && !['bus', 'rail'].includes(c.of) && info.kind !== c.of) continue; }
       it.prog = Math.min(c.need, it.prog + amount);
       if (it.prog >= c.need) { it.done = true; this.pay(c.vc, 'dagelijkse uitdaging: ' + c.text); done.push(c); this.toast(`🎯 Uitdaging gehaald: ${c.text} · +${c.vc} VC`); }
     }

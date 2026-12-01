@@ -16,10 +16,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { WebSocketServer } from 'ws';
-import { LIMITS, parse, cleanName, cleanRoom, cleanChat, validPos, plausibleMove, validBuild, validLook, cleanAppearance, tokenBucket, take } from './protocol.mjs';
+import { LIMITS, parse, cleanName, cleanRoom, cleanChat, validPos, plausibleMove, validBuild, validLook, cleanAppearance, tokenBucket, take, validVeh, roleFor } from './protocol.mjs';
 
 const PORT = +(process.env.MP_PORT || 8787), HOST = process.env.MP_HOST || '0.0.0.0';
-const DATA = path.resolve(process.env.MP_DATA || './data'), TOKEN = process.env.MP_TOKEN || '';
+const DATA = path.resolve(process.env.MP_DATA || './data'), TOKEN = process.env.MP_TOKEN || '', BUILD_TOKEN = process.env.MP_BUILD_TOKEN || ''; // 17.0: rollen (bouwer of kijker)
 const MAX_PLAYERS = +(process.env.MP_MAX || 16), ORIGINS = (process.env.MP_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 const MAX_EDITS = +(process.env.MP_MAX_EDITS || 200000), BACKUPS = 5;
 fs.mkdirSync(path.join(DATA, 'backups'), { recursive: true });
@@ -60,7 +60,7 @@ setInterval(() => { for (const R of rooms.values()) try { backupRoom(R); } catch
 // ---------- verbindingen ----------
 const send = (ws, m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); };
 const toRoom = (R, m, except) => { const s = JSON.stringify(m); for (const P of R.players.values()) if (P !== except && P.ws.readyState === 1) P.ws.send(s); };
-const pub = (P) => ({ id: P.id, name: P.name, look: P.look, pos: P.pos });
+const pub = (P) => ({ id: P.id, name: P.name, look: P.look, pos: P.pos, role: P.role, veh: P.veh || null });
 const safeEq = (a, b) => { const A = Buffer.from(String(a)), B = Buffer.from(String(b)); return A.length === B.length && crypto.timingSafeEqual(A, B); };
 
 const httpServer = http.createServer((req, res) => {
@@ -93,10 +93,10 @@ wss.on('connection', (ws, req) => {
       const R = loadRoom(room);
       if (R.players.size >= MAX_PLAYERS) { send(ws, { t: 'reject', what: 'hello', why: 'wereld vol' }); return ws.close(1008, 'vol'); }
       let nm = name, k = 2; while ([...R.players.values()].some(o => o.name === nm)) nm = name.slice(0, 13) + ' ' + k++;
-      P.name = nm; P.room = R; P.look = cleanAppearance(m.look);
+      P.name = nm; P.room = R; P.look = cleanAppearance(m.look); P.role = roleFor(m, BUILD_TOKEN, safeEq);
       const p0 = m.pos && validPos(m.pos); if (p0) { P.pos = p0; P.last = { ...p0, t }; }
       R.players.set(P.id, P);
-      send(ws, { t: 'welcome', id: P.id, name: P.name, room: R.id, seq: R.seq, players: [...R.players.values()].filter(o => o !== P).map(pub), edits: [...R.edits].map(([k2, b]) => [...k2.split(',').map(Number), b]) });
+      send(ws, { t: 'welcome', id: P.id, name: P.name, role: P.role, room: R.id, seq: R.seq, players: [...R.players.values()].filter(o => o !== P).map(pub), edits: [...R.edits].map(([k2, b]) => [...k2.split(',').map(Number), b]) });
       toRoom(R, { t: 'join', player: pub(P) }, P);
       log('aangemeld', R.id, P.name, P.id, ip);
       return;
@@ -105,10 +105,11 @@ wss.on('connection', (ws, req) => {
     if (kind === 'pos') {
       const p = validPos(m); if (!p) return strike('pos', 'ongeldige positie');
       if (!plausibleMove(P.last, p, t)) { send(ws, { t: 'correct', ...P.pos }); return strike('pos', 'te snel verplaatst'); }
-      P.pos = p; P.last = { ...p, t };
-      return toRoom(R, { t: 'pos', id: P.id, ...p }, P);
+      P.pos = p; P.last = { ...p, t }; P.veh = m.veh ? validVeh(m.veh) : null;
+      return toRoom(R, { t: 'pos', id: P.id, ...p, ...(P.veh ? { veh: P.veh } : {}) }, P);
     }
     if (kind === 'build') {
+      if (P.role !== 'bouwer') return strike('build', 'alleen kijken (geen bouwrechten in deze wereld)');
       const v = validBuild(m, P); if (!v.ok) return strike('build', v.why);
       const { x, y, z, b } = v.ok, key = x + ',' + y + ',' + z;
       if (!R.edits.has(key) && R.edits.size >= MAX_EDITS) return strike('build', 'wereld vol (te veel wijzigingen)');

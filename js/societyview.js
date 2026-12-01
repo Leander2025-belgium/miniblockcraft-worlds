@@ -1,7 +1,7 @@
 // TERRANOVA 16 fase 5 — scherm 'Bewoners' (Megatower City): wat doet de stad nu, het verloop over de dag, een paar
 // bewoners met hun dagplanning, en welke reizigers rond de speler bewoners zijn (met naam, beroep en doel).
-const ICON = { slapen: '😴', thuis: '🏠', onderweg: '🚶', werk: '💼', school: '🎓', winkelen: '🛒', 'vrije tijd': '🌳' };
-const COL = { slapen: '#3b4a6b', thuis: '#5b7fb3', onderweg: '#f0a43a', werk: '#4caf7a', school: '#8e6fd1', winkelen: '#e0607e', 'vrije tijd': '#3fb6c4' };
+const ICON = { slapen: '😴', thuis: '🏠', onderweg: '🚶', werk: '💼', school: '🎓', winkelen: '🛒', lunch: '🍽', 'vrije tijd': '🌳' };
+const COL = { slapen: '#3b4a6b', thuis: '#5b7fb3', onderweg: '#f0a43a', werk: '#4caf7a', school: '#8e6fd1', winkelen: '#e0607e', lunch: '#d9883a', 'vrije tijd': '#3fb6c4' };
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const hhmm = (h) => { h = ((h % 24) + 24) % 24; const m = Math.round(h * 60); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 export async function renderSociety(g, el, dowOverride = null) {

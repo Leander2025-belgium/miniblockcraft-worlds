@@ -300,6 +300,7 @@ function updateResume() {
   $('#resume').hidden = !ok;
   if (!ok) return;
   $('#btn-resume-last').textContent = `▶ Verder spelen: ${last.name}`;
+  { const tw = $('#tw-last'); if (tw) { tw.hidden = false; $('#tw-last-name').textContent = last.name; tw.onclick = () => $('#btn-resume-last').click(); } } // 17.0: wereldkiezer
   $('#btn-resume-last').onclick = () => { phoneFullscreen(); last.kind === 'map' ? playMap(last.id) : play(last.id); };
 }
 
@@ -440,8 +441,8 @@ async function playMap(id, at) {
       const M = await import('./migrate161.js'); list.textContent = 'Zoeken…';
       const rows = await M.scan('megatower', (i, n) => { list.textContent = `Zoeken… ${i}/${n}`; });
       if (!rows.length) { list.textContent = 'Je hebt in Megatower City nog niets gebouwd: er is niets te doen.'; return; }
-      list.innerHTML = rows.map(r => `<div>Stuk ${r.tx},${r.tz} · ${r.v >= 7 ? 'al nieuw' : r.veranderd ? 'oude versie (stad hier vernieuwd)' : 'oude versie (stad hier niet veranderd)'}
-        ${r.v < 7 && r.veranderd ? `<button data-mig="${r.tx},${r.tz}">Vernieuwen</button>` : ''}${r.backup ? ` <button data-res="${r.tx},${r.tz}">Back-up terugzetten</button>` : ''}</div>`).join('');
+      list.innerHTML = rows.map(r => `<div>Stuk ${r.tx},${r.tz} · ${r.v >= M.CURRENT ? 'al nieuw' : r.veranderd ? `versie ${r.v} (stad hier vernieuwd)` : `versie ${r.v} (stad hier niet veranderd)`}
+        ${r.v < M.CURRENT && r.veranderd ? `<button data-mig="${r.tx},${r.tz}">Vernieuwen</button>` : ''}${r.backup ? ` <button data-res="${r.tx},${r.tz}">Back-up terugzetten</button>` : ''}</div>`).join('');
       list.querySelectorAll('[data-mig],[data-res]').forEach(el => el.addEventListener('click', async () => {
         const [tx, tz] = (el.dataset.mig || el.dataset.res).split(',').map(Number);
         const r = el.dataset.mig ? await M.migrate('megatower', tx, tz) : await M.restore('megatower', tx, tz);
@@ -1215,7 +1216,7 @@ async function showReal(r) {
 }
 
 // ---------- altijd de nieuwste versie ----------
-const APP_VERSION = '2026-11-29a';
+const APP_VERSION = '2026-11-30a';
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
 // Alleen herladen als de server een NIEUWERE versie heeft (de cache van GitHub Pages kan na een publicatie
 // een paar minuten nog een oudere version.json geven: dan niet telkens herladen). Speel je op dat moment,
@@ -1373,7 +1374,7 @@ $('#sp-connect')?.addEventListener('click', async () => {
   try { localStorage.setItem('terranova-mp', JSON.stringify({ url, name })); } catch { /* */ }
   game.mp?.close();
   const m = await import('./multiplayer.js');
-  game.mp = new m.Multiplayer(game, { url, name, token: $('#sp-token').value, room: mpRoom() });
+  game.mp = new m.Multiplayer(game, { url, name, token: $('#sp-token').value, buildToken: $('#sp-build')?.value || '', room: mpRoom() });
   mpRender(); await game.mp.connect(); mpRender();
 });
 $('#sp-leave')?.addEventListener('click', () => { game?.mp?.close(); if (game) game.mp = null; mpRender(); });
@@ -1407,3 +1408,6 @@ $('#diag-copy')?.addEventListener('click', async () => { const t = $('#diag-text
 $('#diag-close')?.addEventListener('click', () => game && game.resume());
 window.addEventListener('error', (e) => diag('fout', String(e.message || e).slice(0, 200)));
 window.addEventListener('unhandledrejection', (e) => diag('fout (belofte)', String(e.reason && e.reason.message || e.reason).slice(0, 200)));
+
+// TERRANOVA 17.0: wereldkiezer bovenaan het menu: elke kaart start de wereld via de bestaande knop (zelfde gedrag)
+for (const el of document.querySelectorAll('.tn-world[data-world]')) el.addEventListener('click', () => { const b = document.getElementById(el.dataset.world); if (b) b.click(); });

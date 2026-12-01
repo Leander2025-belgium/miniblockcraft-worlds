@@ -9,13 +9,13 @@ import { hallBlock, hallFloor } from './stationhall.js';
 import { hash, placeTree, placeTreeVariety } from './city.js';
 import { G, T, TOWER_TX, TOWER_TZ, Y0 as TOWER_Y0, TILE_H as TOWER_H, CX, CZ, writeTower, floorY } from './megatower.js';
 import { isBoulevard, isGalleria, boulevardColumn, galleriaColumn, boulevardCrossing, shoppingPaths, GAL, boulevardShops, galleriaShops } from './shopping.js';
-import { GC, inGC, gcGround, gcUpper, tramColumn, tramStairTop, m2Column, tubeColumn, terminalB, gcPaths, WX0 as GC_WX0, EX1 as GC_EX1, HALL as GC_HALL, TRAM as GC_TRAM, NAME as GC_NAME, M2_X, M2_Z0, M2_Z1, HALL_SHOPS as GC_SHOPS, ENTR as GC_ENTR } from './grandcentral.js';
+import { GC, inGC, gcGround, gcUpper, tramColumn, tramStairTop, m2Column, tubeColumn, terminalB, gcPaths, WX0 as GC_WX0, EX1 as GC_EX1, HALL as GC_HALL, TRAM as GC_TRAM, NAME as GC_NAME, M2_X, M2_Z0, M2_Z1, HALL_SHOPS as GC_SHOPS, GALLERY_SHOPS as GC_GSHOPS, ENTR as GC_ENTR } from './grandcentral.js';
 
 export const TILES = 80, MW = TILES * T, ML = TILES * T;
 export const META = {
   id: 'megatower', name: 'Megatower City', kind: 'proc', tile: T,
   tilesX: TILES, tilesZ: TILES, tiles: TILES,
-  ground: G, version: 7, superTiles: 4, miniStep: 2, groundColor: [0.5, 0.52, 0.5], maxH: 1200, megatower: true,
+  ground: G, version: 8, superTiles: 4, miniStep: 2, groundColor: [0.5, 0.52, 0.5], maxH: 1200, megatower: true,
 };
 const Y0 = G - 32;          // gewone tegels beginnen 32 m onder de straat (metro op -18 m)
 export const SPAWN = { x: CX + 0.5, y: G + 1, z: CZ - 58, yaw: 0, pitch: 0.25 };
@@ -78,11 +78,15 @@ function district(x, z) {
 }
 export function zoneName(x, z) {
   const tx = Math.floor(x / T), tz = Math.floor(z / T), l = landmark(tx, tz);
+  if (l && l.id === 'river') { const lx = ((x % T) + T) % T; if ((lx >= 14 && lx < 20) || (lx >= 108 && lx < 114)) return 'Rivierpromenade'; } // 17.0
   if (l) { const n = { tower: 'The Megatower', river: 'Rivier en kades', park: 'Centraal Park', park2: 'Stadspark', stadium: 'Megatower Stadion', airport: 'Luchthaven', uni: 'Universiteitscampus', industry: 'Industriegebied', hospital: 'Ziekenhuis Sint-Elisabeth', busstation: 'Busstation Centraal', mall: 'Winkelcentrum' }[l.id]; if (n) return n; if (l.name) return l.name; } // onbekend oriëntatiepunt (bv. torenplein): naam van de wijk
   if (inGC(x, z)) return GC_NAME;
   if (isGalleria(tx, tz)) return 'Megatower Galleria';
   if (isBoulevard(tx, tz)) return 'Grand Boulevard';
-  { const q = QUARTER(tx, tz); if (q === 'culture') return 'Culturele wijk (Museumkwartier)'; if (q === 'nightlife') return 'Uitgaanswijk'; }
+  { const q = QUARTER(tx, tz); if (q === 'culture') return 'Culturele wijk (Museumkwartier)'; if (q === 'nightlife') return 'Uitgaanswijk';
+    // TERRANOVA 17.0: herkenbare stadsdelen
+    if (q === 'warehouse') return 'Havenkwartier (pakhuizen aan de kade)'; if (q === 'historic') return 'Oude stad'; if (q === 'shops') return 'Winkelkwartier'; if (q === 'villa') return 'Villawijk'; }
+  if (tx >= GC.tx0 - 1 && tx <= GC.tx1 + 1 && tz >= GC.tz0 - 1 && tz <= GC.tz1 + 1) return 'Stationsdistrict';
   return { core: 'Centrum', cbd: 'Zakendistrict', urban: 'Stadswijk', resid: 'Woonwijk', suburb: 'Buitenwijk' }[district(x, z)];
 }
 export function groundAt() { return G; }
@@ -181,6 +185,11 @@ function riverColumn(x, z, lx, lz, ox, oz, col) {
     soil(col); col[G - 1] = B.COBBLE;
     if (onEW) return avenueColumn(x, z, null, oz, col);
     if ((lx === 19 || lx === 108)) { col[G] = B.METAL; return G; }
+    // TERRANOVA 17.0: rivierpromenade — natuursteenstrook, banken met uitzicht op het water, lantaarns, terrassen
+    if (lx === 15 || lx === 112) col[G - 1] = B.GRANITE;
+    if ((lx === 18 || lx === 109) && z % 12 === 0) { col[G] = B.BENCH; return G; }
+    if ((lx === 18 || lx === 109) && z % 24 === 18) { col[G] = B.POST; col[G + 1] = B.POST; col[G + 2] = B.POST; col[G + 3] = B.LAMP; return G + 3; }
+    if ((lx === 14 || lx === 113) && z % 48 >= 20 && z % 48 <= 28) { const t = z % 48 - 20; col[G] = t % 4 === 2 ? B.TABLE : t % 4 === 0 ? 0 : B.CHAIR; if (t === 4) { col[G + 1] = B.POST; col[G + 2] = B.AWNING_RED; return G + 2; } return col[G] ? G : G - 1; }
     if ((lx === 16 || lx === 111) && (z % 12) === 6) kind = 3;
     return G - 1;
   }
@@ -1335,12 +1344,14 @@ export { floorY, lotDesc };
 // 16.2: alle winkels en horecazaken met een naam (boulevard, Galleria, stationshal) als bestemming voor de bewoners
 // (js/society.js): [naam, x, z] met x, z bij de ingang op straatniveau (voor de Galleria en de hal: de dichtste ingang)
 let SHOPS_CACHE = null;
+export const GC_HALL_CENTER = { x: (GC_HALL.x0 + GC_HALL.x1) / 2, z: RAIL_Z }; // 17.0: werkplek van de stationsmedewerkers (js/society.js)
 export function shopPlaces() {
   if (SHOPS_CACHE) return SHOPS_CACHE;
   const out = [], gx = GAL.x0 + GAL.N / 2, gz = GAL.z0 + GAL.N / 2;
   for (const S of boulevardShops()) if (!S.soort || !/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, S.side ? S.x - 1.5 : S.x + 1.5, S.z0 + S.w / 2]);
   const gate = [[gx, GAL.z0 - 2], [gx, GAL.z0 + GAL.N + 1], [GAL.x0 - 2, gz], [GAL.x0 + GAL.N + 1, gz]];
   for (const S of galleriaShops()) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, ...gate[S.side]]);
+  for (const S of [...GC_GSHOPS.west, ...GC_GSHOPS.east]) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, (GC_ENTR.x0 + GC_ENTR.x1) / 2, GC_ENTR.z0 - 3]); // 17.0: galerijen
   for (const S of [...GC_SHOPS.west, ...GC_SHOPS.east]) if (!/Toiletten|Bagage|Ticket/.test(S.soort)) out.push([S.name, S.soort, (GC_ENTR.x0 + GC_ENTR.x1) / 2, GC_ENTR.z0 - 3]);
   return (SHOPS_CACHE = out);
 }

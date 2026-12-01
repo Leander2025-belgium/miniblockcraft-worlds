@@ -26,6 +26,7 @@ import { setSpeakHook } from './drive.js';
 import { BusPax } from './buspax.js';
 import { Travelers } from './travelers.js';
 import { Adaptive, PROFILES } from './adaptive.js';
+import { PostFX } from './post.js';
 import { weatherOf, snowStep, roadGrip, windAt } from './weather.js';
 // reisplanner in een Web Worker voor reizigers (js/planworker.js); zonder worker: geen async (de reiziger plant dan zelf)
 let PLAN_WORKER = null, PLAN_SEQ = 0; const PLAN_WAIT = new Map();
@@ -102,6 +103,10 @@ uniform vec2 fillTile;
 uniform vec2 tvTile;
 uniform vec2 ledTile;
 uniform float occ;
+uniform vec3 litLo[6];   // TERRANOVA 17.0: dozen met kunstlicht 's avonds (stationshal, perronkap, terminals)
+uniform vec3 litHi[6];
+uniform float litN;
+uniform float fx;        // TERRANOVA 17.0: grafisch niveau (0 snel · 1 normaal · 2 scherp/ultra · 3 cinematic)
 varying vec2 vUv;
 varying vec2 vTile;
 varying float vLight;
@@ -125,6 +130,41 @@ float shadowAt(vec3 wp, vec3 n) {
   // aan de rand van het schaduwgebied zacht uitfaden
   vec2 e = min(p.xy, 1.0 - p.xy);
   return mix(1.0, s, smoothstep(0.0, 0.08, min(e.x, e.y)));
+}
+// zachtere schaduwrand (fx ≥ 2): 16 monsters op een gedraaide schijf
+float shadowSoft(vec3 wp, vec3 n) {
+  if (shadowOn < 0.5) return 1.0;
+  vec4 sc = shadowMatrix * vec4(wp + n * 0.06, 1.0);
+  vec3 p = sc.xyz / sc.w;
+  if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0 || p.z > 1.0) return 1.0;
+  vec2 px = vec2(1.0) / vec2(textureSize(shadowMap, 0));
+  float a0 = h3(floor(wp * 4.0)) * 6.2832, s = 0.0;
+  for (int i = 0; i < 16; i++) { float f = sqrt((float(i) + 0.5) / 16.0), a = a0 + float(i) * 2.39996; s += (p.z - 0.0009 > texture(shadowMap, p.xy + vec2(cos(a), sin(a)) * f * px * 2.2).r) ? 0.0 : 1.0; }
+  s /= 16.0;
+  vec2 e = min(p.xy, 1.0 - p.xy);
+  return mix(1.0, s, smoothstep(0.0, 0.08, min(e.x, e.y)));
+}
+// omgeving die glas en metaal weerspiegelen (in plaats van een weerspiegelingsprobe): lucht met zon, een stadssilhouet
+// aan de horizon (ramen die 's avonds branden) en de grond eronder; ruwer = vager (naar de gemiddelde kleur)
+vec3 envRefl(vec3 r, float rough, float daylight, vec3 L) {
+  float y = r.y, az = atan(r.z, r.x);
+  vec3 sky = mix(fogColor, skyTop, clamp(y * 1.6, 0.0, 1.0)) * daylight;
+  float colA = floor(az * 26.0), hgt = 0.03 + 0.16 * h3(vec3(colA, 1.0, 2.0)) * h3(vec3(colA, 3.0, 1.0));
+  float bld = step(y, hgt) * step(-0.02, y);
+  float win = step(0.72, h3(vec3(floor(az * 210.0), floor(y * 90.0), 7.0))) * (1.0 - day);
+  vec3 city = mix(vec3(0.20, 0.23, 0.28) * (0.35 + 0.65 * daylight), vec3(1.0, 0.82, 0.55), win * 0.8);
+  vec3 env = mix(sky, mix(city, fogColor * daylight, 0.25 + 0.35 * smoothstep(0.0, hgt, y)), bld);
+  env = mix(env, vec3(0.13, 0.13, 0.14) * (0.3 + 0.7 * daylight), smoothstep(-0.01, -0.12, y)); // grond
+  env += sunColor * pow(max(dot(r, L), 0.0), mix(900.0, 12.0, rough)) * mix(6.0, 0.4, rough) * day;
+  return mix(env, mix(fogColor, skyTop, 0.45) * daylight * 0.9, rough * 0.7);
+}
+// microfacet-glans (GGX met Schlick-Fresnel): klein en fel op gepolijst materiaal, breed en zwak op ruw
+vec3 ggxSpec(vec3 n, vec3 v, vec3 L, float rough, vec3 F0) {
+  vec3 H = normalize(L + v); float NdL = max(dot(n, L), 0.0), NdV = max(dot(n, v), 1e-3), NdH = max(dot(n, H), 0.0);
+  float a = max(0.045, rough * rough), a2 = a * a, d = NdH * NdH * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * d * d);
+  float k = a * 0.5, Vis = 0.25 / ((NdL * (1.0 - k) + k) * (NdV * (1.0 - k) + k));
+  vec3 F = F0 + (1.0 - F0) * pow(1.0 - max(dot(H, v), 0.0), 5.0);
+  return min(D * Vis, 40.0) * F * NdL;
 }
 void main() {
   vec2 f = fract(vUv);
@@ -150,10 +190,12 @@ void main() {
     vec2 d = vec2(1.0 / atlas.x, 1.0 / atlas.y);
     float h0 = lum(c.rgb), hx = lum(textureLod(map, uv + vec2(d.x, 0.0), lod).rgb), hy = lum(textureLod(map, uv - vec2(0.0, d.y), lod).rgb);
     relief = ((h0 - hx) + (h0 - hy)) * bump * 2.2 * (1.0 - lod / 1.5);
+    // reliëf ook in de normaal (fx ≥ 2): glans en natte plekken volgen voegen en stenen
+    if (fx > 1.5) { vec3 T = normalize(cross(n, abs(n.y) > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0))), Bt = cross(n, T); n = normalize(n + (T * (h0 - hx) + Bt * (h0 - hy)) * bump * 3.5 * (1.0 - lod / 1.5)); }
   }
   float daylight = mix(0.13, 1.0, day);
   float sunF = max(dot(n, L), 0.0);
-  float sh = sunF > 0.0 ? shadowAt(vWorld, n) : 1.0;
+  float sh = sunF > 0.0 ? (fx > 1.5 ? shadowSoft(vWorld, n) : shadowAt(vWorld, n)) : 1.0;
   float upF = n.y * 0.5 + 0.5;
   // hemel- en grondlicht
   vec3 ambientC = mix(vec3(0.42, 0.40, 0.36), mix(fogColor, skyTop, 0.5) * 0.95 + 0.12, upF);
@@ -170,6 +212,12 @@ void main() {
   light += (vec3(0.05, 0.065, 0.1) * upF + vec3(0.09, 0.065, 0.035) * (1.0 - smoothstep(4.0, 40.0, vWorld.y - streetY)) * (0.6 + 0.4 * upF)) * nightF * ao;
   if (indoor > 0.5) { float lf = clamp(lampLv / 2.4, 0.0, 1.0); light = vec3(1.0, 0.95, 0.86) * (0.06 + 0.86 * lf) * (0.55 + 0.45 * ao) + ambientC * 0.3 * daylight * ao; }
   if (isUnder > 0.5) light = vec3(1.0, 0.82, 0.6) * vl * 1.25 + vec3(0.035, 0.038, 0.048); // ondergronds: lampen
+  // 17.0: verlichte stations: binnen een lichtdoos komt er 's avonds warm kunstlicht bij (zoals de lampen binnen)
+  float inLit = 0.0;
+  if (litN > 0.5 && indoor < 0.5 && isUnder < 0.5 && nightF > 0.0) {
+    for (int i = 0; i < 6; i++) { if (float(i) >= litN) break; vec3 a = step(litLo[i], vWorld) * step(vWorld, litHi[i]); inLit = max(inLit, a.x * a.y * a.z); }
+    light += vec3(1.0, 0.93, 0.82) * 0.72 * (0.6 + 0.4 * ao) * (0.55 + 0.45 * upF) * nightF * inLit;
+  }
   // zaklamp
   if (flashOn > 0.5) {
     vec3 tf = vWorld - flashPos; float fd = length(tf); vec3 fdir = tf / max(fd, 0.001);
@@ -216,11 +264,12 @@ void main() {
   } else if (isTrans > 0.5 && c.a < 0.97) {
     // glas: weerspiegelt lucht en zon, 's avonds zijn sommige ramen verlicht
     float reflection = 0.14 + 0.66 * fr;
-    col = mix(col, skyRefl + vec3(0.02, 0.04, 0.06), reflection);
+    if (fx > 0.5) col = mix(col * 0.9, envRefl(reflect(-viewDir, n), 0.04, daylight, L) + vec3(0.01, 0.025, 0.04), 0.1 + 0.85 * fr + 0.05 * (1.0 - fr)); // 17.0: weerspiegelt lucht, zon en stad
+    else col = mix(col, skyRefl + vec3(0.02, 0.04, 0.06), reflection);
     col += sunColor * pow(max(dot(reflect(-viewDir, n), L), 0.0), 90.0) * 1.3 * day;
     // 's avonds verlichte kamers achter het glas: per kamer (6 × 4 × 6 m), met verschillende lichtkleuren
     vec3 room = floor((vWorld - n * 0.5) / vec3(6.0, 4.0, 6.0));
-    float lit = abs(step(0.62 + occ * 0.6, h3(room)) - step(0.95, h3(room + floor(time / 150.0 + h3(room + 5.0) * 9.0)))) * (1.0 - day), tone = h3(room + 17.0);
+    float lit = abs(step(0.62 + occ * 0.6, h3(room)) - step(0.95, h3(room + floor(time / 150.0 + h3(room + 5.0) * 9.0)))) * (1.0 - day) * (1.0 - inLit), tone = h3(room + 17.0); // geen 'kamers' in het stationsglas
     vec3 lc = tone < 0.55 ? vec3(1.0, 0.82, 0.55) : tone < 0.85 ? vec3(0.97, 0.94, 0.85) : vec3(0.74, 0.85, 1.0);
     col = mix(col, lc * (0.75 + 0.25 * h3(room + 3.0)), lit * 0.88);
     a = mix(max(a, 0.34 + 0.48 * fr), 0.95, lit);
@@ -229,9 +278,21 @@ void main() {
     bool metal = abs(mcls - 2.0) < 0.5, emissive = abs(mcls - 10.0) < 0.5;
     // metaal weerspiegelt in zijn eigen kleur; andere materialen neutraal
     vec3 tint = metal ? c.rgb * 1.5 + 0.08 : vec3(1.0);
-    if (refl > 0.01) col = mix(col, skyRefl * tint, refl * (metal ? 0.22 + 0.55 * fr : 0.08 + 0.6 * fr));
-    // glans: ruwheid bepaalt hoe scherp de zon weerkaatst (gepolijst: klein en fel, ruw: breed en zwak)
-    if (shine > 0.01) { float pw = mix(90.0, 6.0, rough); col += sunColor * tint * pow(max(dot(reflect(-viewDir, n), L), 0.0), pw) * shine * mix(0.75, 0.3, rough) * day * sh; }
+    if (fx < 0.5) {
+      if (refl > 0.01) col = mix(col, skyRefl * tint, refl * (metal ? 0.22 + 0.55 * fr : 0.08 + 0.6 * fr));
+      // glans: ruwheid bepaalt hoe scherp de zon weerkaatst (gepolijst: klein en fel, ruw: breed en zwak)
+      if (shine > 0.01) { float pw = mix(90.0, 6.0, rough); col += sunColor * tint * pow(max(dot(reflect(-viewDir, n), L), 0.0), pw) * shine * mix(0.75, 0.3, rough) * day * sh; }
+    } else if (indoor < 0.5 || refl > 0.01 || shine > 0.01) {
+      // TERRANOVA 17.0: fysisch gebaseerde glans en omgevingsweerspiegeling per materiaalklasse
+      vec3 F0 = metal ? clamp(c.rgb * 1.25 + 0.05, 0.0, 1.0) : vec3(0.02 + 0.06 * shine + 0.04 * refl);
+      float NdV = max(dot(n, viewDir), 0.0);
+      vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NdV, 5.0);
+      float envAmt = metal ? 0.35 + 0.65 * (1.0 - rough) : clamp(refl * 1.6 + shine * 0.5, 0.0, 1.0) * (1.0 - rough * 0.7);
+      vec3 env = envRefl(reflect(-viewDir, n), rough, daylight, L);
+      if (indoor > 0.5) env = vec3(1.0, 0.94, 0.84) * 0.45 * clamp(lampLv / 2.4, 0.15, 1.0) * (1.0 - rough * 0.6); // binnen: de lampen
+      col = metal ? mix(col * 0.55, env * tint * 0.9, Fe * envAmt + 0.25 * envAmt) : mix(col, env, Fe * envAmt);
+      if (indoor < 0.5) col += sunColor * ggxSpec(n, viewDir, L, max(rough, 0.08), F0) * (0.3 + shine * 0.9) * day * sh;
+    }
     if (emissive) col = max(col, c.rgb * 0.92); // eigen licht (lampen, schermen, automaten)
     // natte oppervlakken (regen): per materiaal
     if (wet > 0.01 && isUnder < 0.5 && indoor < 0.5) {
@@ -416,7 +477,7 @@ export class Game {
       waterTile: { value: new THREE.Vector2(TILE_INDEX.water % ATLAS_COLS, Math.floor(TILE_INDEX.water / ATLAS_COLS)) },
       fillTile: { value: new THREE.Vector2(TILE_INDEX.room_fill % ATLAS_COLS, Math.floor(TILE_INDEX.room_fill / ATLAS_COLS)) },
       tvTile: { value: new THREE.Vector2(TILE_INDEX.tv_on % ATLAS_COLS, Math.floor(TILE_INDEX.tv_on / ATLAS_COLS)) },
-      ledTile: { value: new THREE.Vector2(TILE_INDEX.facade_led % ATLAS_COLS, Math.floor(TILE_INDEX.facade_led / ATLAS_COLS)) }, occ: { value: 0 },
+      ledTile: { value: new THREE.Vector2(TILE_INDEX.facade_led % ATLAS_COLS, Math.floor(TILE_INDEX.facade_led / ATLAS_COLS)) }, occ: { value: 0 }, litN: { value: 0 }, litLo: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, litHi: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) }, fx: { value: ({ fast: 0, normal: 1, sharp: 2, ultra: 2, cinematic: 3 })[this.settings.quality || 'normal'] ?? 1 },
     });
     this.matOpaque = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniforms() });
     this.matTrans = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: uniforms(), transparent: true, depthWrite: false, side: THREE.DoubleSide });
@@ -512,6 +573,8 @@ export class Game {
     if (this.lod) this.lod.dispose();
     this.lod = new FarView(this.scene, spec);
     if (this.traffic) this.traffic.dispose();
+    // 17.0: zelfgebouwde wegen in het verkeer (eerst de lege bouwwereld; js/builtroads.js)
+    this.builtRoads = null; if (spec.bouwwereld) import('./builtroads.js').then((m) => { if (this.tiled && this.tiled.spec === spec) this.builtRoads = new m.BuiltRoads(this, { y0: spec.ground - 4, y1: spec.ground + 40 }); }).catch((e) => console.error(e));
     this.traffic = new Traffic(this.scene, spec.ground); { const w = this.world; this.traffic.solidAt = (x, y, z) => w.solidAt(x, y, z); } if (spec.megatower) { this.traffic.busLinesOnly = true; const tr = this.traffic; import('./megacity.js').then((m) => { tr.busDepot = m.BUS_DEPOT; }).catch((e) => console.error(e)); } // Megatower City: bussen rijden op vaste lijnen (js/megacity.js BUS_NS/BUS_EW) // perronkant voor de deuren
     this.ships?.dispose(); this.ships = new Ships(this); this.aboard = null;
     this.airports?.dispose(); this.airports = new Airports(this);
@@ -857,6 +920,7 @@ export class Game {
         this.trafficDirty = true;
         w.src = src;
         W.tiles.set(k, src);
+        this.builtRoads?.dirty.add(tx + ',' + tz); // 17.0: zelfgebouwde wegen in deze tegel zoeken
         this.addSource(src);
       }).catch((err) => {
         td.failed.set(k, performance.now() + 15000);
@@ -1116,6 +1180,8 @@ export class Game {
     for (const m of this.mats) {
       const u = m.uniforms;
       u.streetY.value = streetY;
+      const LZ = this.mega && this.mega.litZones; u.litN.value = LZ ? Math.min(6, LZ.length) : 0;
+      if (LZ) for (let i = 0; i < u.litN.value; i++) { u.litLo.value[i].set(LZ[i][0], LZ[i][1], LZ[i][2]); u.litHi.value[i].set(LZ[i][3], LZ[i][4], LZ[i][5]); }
       u.flashOn.value = this.flash ? 1 : 0; u.flashPos.value.copy(this.camera.position); this.camera.getWorldDirection(u.flashDir.value);
       if (this.far) { u.fogNear.value = 3000; u.fogFar.value = 26000; }
       else if (this.tiled) { u.fogNear.value = this.settings.lod * 0.35; u.fogFar.value = this.settings.lod; }
@@ -1130,9 +1196,11 @@ export class Game {
     this.clouds.material.map.offset.set((p.pos.x / 9000) * 6 + this.clock * 0.002, (p.pos.z / 9000) * 6);
     this.clouds.material.color.setRGB(...env.sky.map((v, i) => Math.min(1, 0.55 + v * 0.5 + env.dusk * [0.3, 0.1, 0][i])));
     this.clouds.material.opacity = 0.35 + env.day * 0.55;
+    if (this.lod?.mat?.uniforms?.fx) this.lod.mat.uniforms.fx.value = ({ fast: 0, normal: 1, sharp: 2, ultra: 2, cinematic: 3 })[this.settings.quality || 'normal'] ?? 1;
     if (this.lod && this.lod.mat.uniforms.time) { this.lod.mat.uniforms.time.value = this.clock; this.lod.mat.uniforms.occ.value = occOfHour(this.settings.hour ?? 12); }
     if (this.lod) this.lod.update(env, this.settings.lod, this.world.tiles, p.pos.x, p.pos.z, this.lodNear ? this.settings.lod : 0);
     if (this.traffic && this.settings.traffic !== false) {
+      if (this.builtRoads) this.builtRoads.update(dt);
       if (this.trafficDirty) { this.trafficDirty = false; this.traffic.rebuild(this.world.tiles, p.pos); }
       this.traffic.update(dt, p.pos, env.day, this.settings.hour);
       this.updateBusPax(dt, env.day);
@@ -1201,6 +1269,7 @@ export class Game {
     this.avatar.group.visible = this.avatar.group.visible && true;
     this.updateShadows(env);
     // lucht, dan (Reuzenberg) het verre berglandschap, dan de blokken eroverheen
+    const post = !!this.postFx && !this.autoLow && this.postFx.begin(); // Ultra/Cinematic: eerst in een doel tekenen
     this.renderer.autoClear = false;
     this.renderer.setClearColor(ug ? 0x020203 : SKY);
     this.renderer.clear();
@@ -1208,6 +1277,7 @@ export class Game {
     if (this.far && !ug) { this.renderer.clearDepth(); this.far.render(this.renderer, this.camera, env, 48); }
     this.renderer.clearDepth();
     this.renderer.render(this.scene, this.camera);
+    if (post) this.postFx.end(this.camera, env);
     this.renderer.autoClear = true;
     this.perfHud(dt);
     this.autoTune(dt);
@@ -1242,7 +1312,8 @@ export class Game {
     let off = 0;
     if (p.onGround && !p.fly && !this.drive && !this.ride) { const g = this.smoothGround(p.pos.x, p.pos.z, p.pos.y); if (g != null) off = Math.max(-0.6, Math.min(0.6, g - p.pos.y)); }
     this.visOff = (this.visOff || 0) + (off - (this.visOff || 0)) * 0.35;
-    this.eye.set(p.pos.x, p.pos.y + 1.62 + this.visOff - (p.seated && this.aboard ? 0.6 : 0), p.pos.z);
+    this.eye.set(p.pos.x, p.pos.y + 1.62 + this.visOff - (p.seated && this.aboard ? 0.6 : 0) - (this.mega && this.mega.hyper && this.mega.hyper.seated ? 0.5 : 0), p.pos.z);
+    if (this.mega && this.mega.hyper && this.mega.hyper.placeCamera(cam)) return; // hyperloop: raam-, binnen- en buitencamera
     const mode = this.drive ? this.drive.camMode() : (this.ride ? 'first' : this.settings.cam || 'first');
     if (this.drive && this.drive.placeCamera(cam, mode)) return;
     if (mode === 'first') { cam.position.copy(this.eye); cam.rotation.set(p.pitch, p.yaw, 0); return; }
@@ -1298,6 +1369,7 @@ export class Game {
   cycleCamera() {
     const order = ['first', 'third', 'front'];
     if (this.drive) { this.drive.cycleCam(); return; }
+    if (this.mega && this.mega.hyper && (this.mega.hyper.riding() || this.mega.hyper.seated)) { this.mega.hyper.cycleCam(); return; }
     this.settings.cam = order[(order.indexOf(this.settings.cam || 'first') + 1) % 3];
     saveSettings(this.settings);
     const sel = document.getElementById('set-cam'); if (sel) sel.value = this.settings.cam;
@@ -1430,7 +1502,7 @@ export class Game {
   // ---------- schaduwen van de zon (rond de speler) ----------
   updateShadows(env) {
     const S = this.shadow, q = this.settings.quality || 'normal';
-    const want = this.autoLow || this.settings.shadows === false ? 0 : q === 'ultra' ? 4096 : q === 'sharp' ? 2048 : q === 'normal' ? (this.touch ? 1024 : 2048) : 0;
+    const want = this.autoLow || this.settings.shadows === false ? 0 : q === 'ultra' || q === 'cinematic' ? 4096 : q === 'sharp' ? 2048 : q === 'normal' ? (this.touch ? 1024 : 2048) : 0;
     const set = (k, v) => { for (const m of this.mats) m.uniforms[k].value = v; };
     if (!want || env.day < 0.08 || !this.world) { set('shadowOn', 0); return; }
     if (S.size !== want) {
@@ -1631,6 +1703,7 @@ export class Game {
     const y0 = Math.floor(py), y1 = Math.floor(py + h - 1e-6);
     const z0 = Math.floor(pz - r), z1 = Math.floor(pz + r - 1e-6);
     for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) if (this.solid(x, y, z)) return true;
+    if (this.mega && this.mega.hyper && this.mega.hyper.hits(px, py, pz)) return true; // wanden en stoelen van de hyperloopcapsule
     return false;
   }
   moveAxis(axis, d) {
@@ -1717,7 +1790,7 @@ export class Game {
     if (this.drive) { this.drive.update(dt); this.updateHud(); return; }
     // in een lift van de Megatower: meerijden; op een stoel of in bed: blijven tot je beweegt
     if (this.mega && this.mega.updateRide()) { if (this.tiled) this.updateTiles(); this.updateHud(); return; }
-    if (this.mega && this.mega.hyper && this.mega.hyper.riding()) { if (this.tiled) this.updateTiles(); this.updateTarget?.(); this.updateHud(); return; } // in de hyperloopcapsule: meerijden
+    if (this.mega && this.mega.hyper && this.mega.hyper.controls()) { if (this.tiled) this.updateTiles(); this.updateTarget?.(); this.updateHud(); return; } // in de hyperloopcapsule: meerijden
     if (this.seat && updateSeat(this)) { this.updateTarget(); this.updateHud(); return; }
     // voertuig in de buurt? (instappen)
     if (this.traffic && !this.aboardStep && (this.nearT = (this.nearT || 0) + dt) > 0.4) {
@@ -1800,7 +1873,12 @@ export class Game {
     if (blockedH && p.onGround && !p.onLadder && (len > 0.3 || p.escalator)) {
       // automatisch één blok opstappen (trappen van blokken lopen vanzelf)
       const ahead = this.world.solidAt(Math.floor(p.pos.x + Math.sin(p.yaw) * -0.6), Math.floor(p.pos.y + 1.5), Math.floor(p.pos.z + Math.cos(p.yaw) * -0.6));
-      if (!ahead) p.vel.y = 7.2;
+      // TERRANOVA 17.0: echt één blok opstappen (het oude sprongetje van 7,2 m/s haalde maar ± 0,8 m: volle treden lukten niet
+      // zonder zelf te springen). De camera volgt vloeiend via visOff; lukt opstappen niet (plafond), dan het sprongetje.
+      const y0 = p.pos.y, up1 = Math.floor(y0 + 0.05) + 1.001;
+      let stepped = false;
+      if (!ahead && up1 - y0 <= 1.06 && up1 > y0) { p.pos.y = up1; if (!this.collides(p.pos.x, p.pos.y, p.pos.z)) { const mx = p.vel.x !== 0 ? 0 : -Math.sin(p.yaw) * 0.12, mz = p.vel.z !== 0 ? 0 : -Math.cos(p.yaw) * 0.12; this.moveAxis('x', mx || -Math.sin(p.yaw) * 0.12); this.moveAxis('z', mz || -Math.cos(p.yaw) * 0.12); const fy = this.collides(p.pos.x, p.pos.y - 0.08, p.pos.z); if (fy) { stepped = true; p.vel.y = 0; p.onGround = true; this.visOff = Math.max(-1.1, (this.visOff || 0) - (up1 - y0)); } else { p.pos.y = y0; } } else p.pos.y = y0; }
+      if (!stepped && !ahead) p.vel.y = 7.2;
     }
     // lift: op een liftblok met spring omhoog, met Shift omlaag naar het volgende liftblok in dezelfde kolom
     {
@@ -1884,7 +1962,7 @@ export class Game {
     this.target = this.raycast();
     // interactie: kijk je naar iets wat je kan bedienen? (E of ✋)
     const t = this.target, ex = this.eye;
-    const act = t && (t.x + 0.5 - ex.x) ** 2 + (t.y + 0.5 - ex.y) ** 2 + (t.z + 0.5 - ex.z) ** 2 < 25 ? actionFor(this, t) : null;
+    const act = (this.mega && this.mega.hyper && this.mega.hyper.actionFor()) || (t && (t.x + 0.5 - ex.x) ** 2 + (t.y + 0.5 - ex.y) ** 2 + (t.z + 0.5 - ex.z) ** 2 < 25 ? actionFor(this, t) : null); // hyperloop: instappen, zitten, uitstappen
     if ((act && act.label) !== (this.action && this.action.label)) {
       const hint = document.getElementById('use-hint'); if (hint) { hint.hidden = !act; if (act) hint.textContent = (this.touch ? '✋ ' : 'E · ') + act.label; }
       document.getElementById('t-use')?.classList.toggle('show', !!act);
@@ -1953,7 +2031,9 @@ export class Game {
       const dir = ['N', 'NO', 'O', 'ZO', 'Z', 'ZW', 'W', 'NW'][Math.round(deg / 45) % 8];
       this.ui.coords.textContent = `x ${Math.floor(p.pos.x)} · z ${Math.floor(p.pos.z)} · hoogte ${h} m${this.gnmiNow && this.isGreen() ? ` · ${this.gnmiNow.icon} ${Math.round(this.gnmiNow.temp)} °C` : ''}${this.wallet && this.isGreen() ? ` · 💰 ${Math.round(this.wallet.balance)} VC` : ''}`;
       const zn = this.tiled && this.tiled.spec.zoneName ? this.tiled.spec.zoneName : zoneName;
-      const mt = this.mega && this.mega.hudText();
+      let mt = this.mega && this.mega.hudText();
+      // 17.0: in een winkel met een naam: hoeveel bewoners er nu winkelen (js/society.js)
+      if (mt && this.society && this.society.soc.shopIndex) { const now = performance.now(); if (mt !== this.shopHudKey || now - (this.shopHudT || 0) > 5000) { this.shopHudKey = mt; this.shopHudT = now; this.shopHud = ''; for (const n of this.society.soc.shopIndex().keys()) if (mt.includes(' · ' + n + ' (') || mt.endsWith(' · ' + n)) { const c = this.society.soc.shoppersAt(n, this.settings.hour ?? 12, this.society.dow()); if (c) this.shopHud = ` · 🛍 ${c.nu} klanten nu, ${c.vandaag} vandaag`; break; } } mt += this.shopHud || ''; }
       const zt = mt || zn(p.pos.x, p.pos.z);
       this.ui.place.textContent = hudSafe(this.ride ? this.rideInfo || '🚡 Kabelbaan' : `${zt && typeof zt === 'string' ? zt + ' · ' : ''}kijkrichting ${dir}${fly}`);
       return;
@@ -2057,8 +2137,15 @@ export class Game {
   applyQuality() {
     const dpr = window.devicePixelRatio || 1;
     const q = this.settings.quality || 'normal';
-    const r = q === 'fast' ? 1 : q === 'sharp' || q === 'ultra' ? Math.min(dpr, 2) : Math.min(dpr, 1.5);
+    const r = q === 'fast' ? 1 : q === 'sharp' || q === 'ultra' || q === 'cinematic' ? Math.min(dpr, 2) : Math.min(dpr, 1.5);
     this.renderer.setPixelRatio(Math.max(0.6, r * (this.tune ? this.tune.scale : 1)));
+    // TERRANOVA 17.0: grafisch niveau van de wereldshader en nabewerking (alleen Ultra en Cinematic)
+    const fx = { fast: 0, normal: 1, sharp: 2, ultra: 2, cinematic: 3 }[q] ?? 1;
+    if (this.mats) for (const m of this.mats) m.uniforms.fx.value = fx;
+    if (this.lod?.mat?.uniforms?.fx) this.lod.mat.uniforms.fx.value = fx;
+    const pm = q === 'cinematic' ? 'cinematic' : q === 'ultra' ? 'ultra' : null;
+    if (pm && !this.postFx) this.postFx = new PostFX(this.renderer);
+    if (this.postFx) this.postFx.setMode(pm);
     if (this.camera) this.resize();
   }
   applySettings() {

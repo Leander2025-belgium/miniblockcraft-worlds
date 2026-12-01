@@ -40,7 +40,7 @@ export class Soundscape {
   constructor(g) {
     this.g = g; this.stride = 0; this.tThunder = 8 + Math.random() * 10; this.tBird = 2; this.tCricket = 0.5;
     this.flashT = 0; this.squealG = null;
-    this.events = { stappen: 0, donder: 0, vogels: 0, krekels: 0, gong: 0, piep: 0 }; this.lastSurface = null; this.muffle = 20000;
+    this.events = { stappen: 0, donder: 0, vogels: 0, krekels: 0, gong: 0, piep: 0, omroep: 0, deur: 0, vliegtuig: 0 }; this.loops = {}; this.tJet = 6; this.lastSurface = null; this.muffle = 20000;
   }
   ok() { const a = audioCtx(); return a && a.state !== 'closed' ? a : null; }
   burst(out, freq, q, dur, vol, type = 'bandpass', when = 0) {
@@ -114,6 +114,28 @@ export class Soundscape {
     if (this.squealG) this.squealG.gn.gain.setTargetAtTime(on ? 0.035 * k : 0, a.currentTime, 0.08);
     if (!on && this.squealG && this.squealG.gn.gain.value < 0.001) { try { this.squealG.o.stop(); this.squealG.o2.stop(); } catch { /* al gestopt */ } this.squealG = null; }
   }
+  // TERRANOVA 17.0: doorlopende lagen (gemurmel van mensen in station, winkels en restaurants; zoem van de hyperloop)
+  loop(name, make) { if (!this.loops[name]) { const a = this.ok(); if (!a) return null; this.loops[name] = make(a); } return this.loops[name]; }
+  murmurLoop(a) {
+    const s = a.createBufferSource(); s.buffer = noiseBuf(a); s.loop = true;
+    const f1 = a.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = 520; f1.Q.value = 1.2;
+    const f2 = a.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = 1350; f2.Q.value = 2.2;
+    const am = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(); lfo.frequency.value = 2.3; lg.gain.value = 0.35; am.gain.value = 0.65; lfo.connect(lg).connect(am.gain); // stemmen: wisselend luid
+    const gn = a.createGain(); gn.gain.value = 0;
+    s.connect(f1).connect(am); s.connect(f2).connect(am); am.connect(gn).connect(bus('omgeving')); s.start(); lfo.start();
+    return { gn, stop: () => { try { s.stop(); lfo.stop(); } catch { /* al gestopt */ } } };
+  }
+  humLoop(a) {
+    const o1 = a.createOscillator(), o2 = a.createOscillator(); o1.type = 'sawtooth'; o2.type = 'sine'; o1.frequency.value = 55; o2.frequency.value = 220;
+    const s = a.createBufferSource(); s.buffer = noiseBuf(a); s.loop = true; const nf = a.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 400;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; const gn = a.createGain(); gn.gain.value = 0;
+    o1.connect(f); o2.connect(f); s.connect(nf).connect(f); f.connect(gn).connect(bus('voertuigen')); o1.start(); o2.start(); s.start();
+    return { gn, o1, o2, nf, stop: () => { try { o1.stop(); o2.stop(); s.stop(); } catch { /* al gestopt */ } } };
+  }
+  // omroepgong (twee tonen) vóór een stationsomroep, deurwaarschuwing (drie korte piepjes), vliegtuig in de verte
+  chime() { const out = bus('effecten'); this.tone(out, 880, 880, 0.5, 0.06, 'sine'); this.tone(out, 698, 698, 0.7, 0.06, 'sine', 0.45); this.events.omroep++; }
+  doorWarn() { const out = bus('effecten'); for (let i = 0; i < 3; i++) this.tone(out, 1250, 1250, 0.12, 0.04, 'square', i * 0.22); this.events.deur++; caption(this.g.settings, 'Deuren sluiten', '🚪'); }
+  jet() { const out = bus('omgeving'); this.burst(out, 180, 0.5, 6, 0.08, 'lowpass', 0); this.burst(out, 900, 0.7, 4, 0.025, 'bandpass', 0.6); this.events.vliegtuig++; }
   // per frame vanuit de spellus
   update(dt, o) {
     const g = this.g, pl = g.player, a = this.ok(); if (!a || a.state !== 'running') return;
@@ -152,6 +174,17 @@ export class Soundscape {
       this.squeal(slip, Math.min(1, v / 20));
     } else this.squeal(false);
     if (this.flashT > 0) this.flashT -= dt;
+    // 17.0: gemurmel in station, galerijen, winkels en restaurants (luider op drukke uren), zoem in de hyperloop,
+    // vliegtuigen in de verte aan de luchthaven
+    const place = (g.ui && g.ui.place && g.ui.place.textContent) || '';
+    const busy = /stationshal|galerij|Galleria|Boulevard|perron|Restaurant|Café|Snelbuffet|Tramstation|Metro M2/.test(place) ? 1 : 0;
+    const rush = Math.min(1, 0.25 + 0.75 * Math.max(Math.exp(-(((hour - 8.3) / 1.6) ** 2)), Math.exp(-(((hour - 12.8) / 1.5) ** 2)), Math.exp(-(((hour - 18) / 2.2) ** 2))));
+    const mm = this.loop('murmur', (a2) => this.murmurLoop(a2));
+    if (mm) mm.gn.gain.setTargetAtTime(busy ? 0.05 * rush : 0, a.currentTime, 0.6);
+    const H = g.mega && g.mega.hyper, inCap = H && (H.riding() || H.seated || (H.insideCab && H.insideCab(pl.pos)));
+    const hm = inCap || this.loops.hum ? this.loop('hum', (a2) => this.humLoop(a2)) : null;
+    if (hm) { const v = inCap ? H.v || 0 : 0; hm.gn.gain.setTargetAtTime(inCap ? 0.012 + Math.min(0.05, v * 0.0008) : 0, a.currentTime, 0.3); hm.o1.frequency.setTargetAtTime(55 + v * 1.6, a.currentTime, 0.3); hm.o2.frequency.setTargetAtTime(220 + v * 4, a.currentTime, 0.3); hm.nf.frequency.setTargetAtTime(300 + v * 30, a.currentTime, 0.3); }
+    if (/Luchthaven/.test(place) && !o.under) { this.tJet -= dt; if (this.tJet <= 0) { this.tJet = 25 + Math.random() * 40; this.jet(); } }
   }
-  stop() { this.squeal(false); if (this.squealG) { try { this.squealG.o.stop(); this.squealG.o2.stop(); } catch { /* al gestopt */ } this.squealG = null; } setMuffle(20000); }
+  stop() { for (const k in this.loops) this.loops[k].stop(); this.loops = {}; this.squeal(false); if (this.squealG) { try { this.squealG.o.stop(); this.squealG.o2.stop(); } catch { /* al gestopt */ } this.squealG = null; } setMuffle(20000); }
 }

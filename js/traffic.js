@@ -2,7 +2,7 @@
 // De paden van alle geladen tegels worden aan elkaar gekoppeld: voertuigen rijden over tegelgrenzen,
 // slaan af op kruispunten, houden afstand, bussen stoppen aan haltes, trams en treinen aan perrons.
 // Trams en treinen bestaan alleen waar er echt sporen liggen.
-import { TRAIN_LINES, trainLine, plannedTrack, trackDir, lineOfTrack } from './raillines.js';
+import { TRAIN_LINES, trainLine, plannedTrack, trackDir, lineOfTrack, pickTrainLine } from './raillines.js';
 import * as THREE from 'three';
 import { Trips } from './ovtrips.js';
 import { METRO_LEAVES, buildModels, CAR_COLORS, BUS_COLORS, TRAM_COLORS, METRO_COLORS, SHIRTS, PANTS, SKIN, HAIR } from './vehicles.js';
@@ -10,7 +10,8 @@ import { METRO_LEAVES, buildModels, CAR_COLORS, BUS_COLORS, TRAM_COLORS, METRO_C
 const NET_OF = { car: 'road', carM: 'road', walk: 'walk', tram: 'tram', train: 'rail', boat: 'water', boatL: 'water', sea: 'sea', metro: 'metro' };
 import { SHIP_TYPES, shipTypeFor } from './vessel.js';
 import { periodOfHour, scaled, DWELL, HEADWAY } from './service.js';
-const RANGE = 430;          // verkeer rond de speler
+const RANGE = 430;
+const BOX_DIM = { car: [1.8, 1.45], bus: [2.55, 3.1], tram: [2.4, 3.3], train: [2.9, 4.0], metro: [2.8, 3.5] }; // 17.0: vorm ver weg (breedte, hoogte)          // verkeer rond de speler
 const GAUGE = 1.435 / 2;    // halve spoorbreedte
 
 // ---------- netwerk ----------
@@ -479,7 +480,7 @@ export class Traffic {
     for (const c of cand) { r -= c.len; if (r <= 0) { e = c; break; } }
     let nearD = null; // eigen auto: op het dichtste stuk weg, op de dichtste plek
     if (this.spawnNearPos) { let bd = 1e18; for (const c of cand) for (let i = 0; i < c.pts.length; i += 3) { const d = (c.pts[i] - player.x) ** 2 + (c.pts[i + 2] - player.z) ** 2; if (d < bd) { bd = d; e = c; nearD = c.cum[i / 3]; } } }
-    const rr = Math.random();
+    let rr = Math.random();
     if (kind === 'ship') {
       const type = shipTypeFor(e.cls, rr), T = SHIP_TYPES[type];
       if (T.L > e.len + 200 && !T.small) return null;
@@ -489,6 +490,9 @@ export class Traffic {
       for (const b of this.agents) if (b.kind === 'ship' && b.route[0].e === e && Math.abs(b.d - a.d) < a.L + b.L) return null;
       this.agents.push(a); return a;
     }
+    // TERRANOVA 17.0: lijn van een trein vooraf (perronspoor → lijn, anders volgens het aandeel); het model volgt de lijn
+    const tLine = kind === 'train' && (!e.line || e.line === 'IC') ? (e.trk >= 1 && e.trk <= 22 ? lineOfTrack(e.trk) : pickTrainLine(Math.random())) : null;
+    if (tLine) rr = trainLine(tLine).model === 'ice' ? rr * 0.49 : 0.5 + rr * 0.49;
     const a = { kind, ...(kind === 'walk' ? { L: 0.5 } : consist(kind, rr)), route: [{ e, dir: kind === 'car' || kind === 'bus' ? 1 : (kind === 'metro' || kind === 'tram' || kind === 'train') ? this.runDir(e) : Math.random() < 0.5 ? 1 : -1 }], v: 0, wait: 0, r: rr,
       color: kind === 'car' ? ({ taxi: 0xf1c40f, police: 0xf4f6fa, ambulance: 0xf4f4f0, fire: 0xc8102e }[consist(kind, rr).secs[0].m] ?? CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)])
         : kind === 'bus' ? BUS_COLORS[Math.floor(Math.random() * BUS_COLORS.length)]
@@ -497,7 +501,7 @@ export class Traffic {
     if (kind === 'train') a.color = a.ice ? 0xf4f4f2 : 0xc8102e;
     if (kind === 'bus' && e.line && e.line[0] === 'B') a.line = e.line;
     if ((kind === 'tram' || kind === 'train') && e.line) a.line = e.line;
-    if (kind === 'train' && (!e.line || e.line === 'IC')) { a.line = e.trk >= 1 && e.trk <= 22 ? lineOfTrack(e.trk) : Math.random() < TRAIN_LINES[0].share ? 'IC' : 'S1'; if (a.line === 'S1') a.color = 0x2e86de; if (e.trk >= 1 && e.trk <= 22) a.gcPlan = e.trk; } // 16.2: Intercity of Sprinter // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
+    if (kind === 'train' && tLine) { a.line = tLine; const TL = trainLine(tLine); if (TL.id !== 'IC') a.color = parseInt(TL.color.slice(1), 16); if (e.trk >= 1 && e.trk <= 22) a.gcPlan = e.trk; } // 16.2: Intercity of Sprinter // lijn van het spoor (bv. T1, IC): reizigers en planner gebruiken dezelfde naam
     if (kind === 'metro') { a.line = e.line || ('M' + (1 + Math.floor(rr * 6))); let h = 0; for (const ch of a.line) h = (h * 31 + ch.charCodeAt(0)) >>> 0; a.color = METRO_COLORS[h % METRO_COLORS.length]; }
     if (kind === 'walk') {
       a.shirt = SHIRTS[Math.floor(Math.random() * SHIRTS.length)]; a.pants = PANTS[Math.floor(Math.random() * PANTS.length)];
@@ -1028,7 +1032,14 @@ export class Traffic {
     for (const m of Object.values(this.meshes)) { m.n = 0; m.nHi = 0; m.nLo = 0; }
     if (this.warnMesh) this.warnMesh.count = 0;
     this.signUsed = 0;
-    this.lodStat = { vol: 0, licht: 0 };
+    this.lodStat = { vol: 0, licht: 0, blok: 0 };
+    // TERRANOVA 17.0: derde LOD-niveau voor ver weg: één eenvoudige gekleurde vorm per wagon of carrosserie
+    if (!this.boxMesh) { const bm = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), new THREE.MeshBasicMaterial({ color: 0xffffff }), 2500); bm.count = 0; bm.frustumCulled = false; this.group.add(bm); this.boxMesh = bm; }
+    this.boxN = 0;
+    if (!this.carLights) { const L = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 400); L.count = 0; L.frustumCulled = false; this.group.add(L); this.carLights = L; }
+    this.carLights.count = 0;
+    if (!this.suitcases) { const S = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.55, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff }), 200); S.count = 0; S.frustumCulled = false; this.group.add(S); this.suitcases = S; }
+    this.suitN = 0;
     // koplampbundels op het wegdek ('s nachts, TERRANOVA 15): één doorzichtig vlak per voertuig, additief, één tekenopdracht
     if (!this.beams) {
       const g = new THREE.PlaneGeometry(3.4, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, 5.2);
@@ -1043,9 +1054,10 @@ export class Traffic {
     for (const n of npcs) {
       if (pn >= this.PMAX - 40) break;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 160) continue;
-      const sc = n.size, hip = n.y + 0.92 * sc, yaw = n.yaw, br = Math.sin(this.clock * 1.3 + n.x) * 0.04;
-      const put = (m, i, ox, oy, rot, color) => {
-        this.e.set(rot, yaw, 0); this.q.setFromEuler(this.e);
+      const sc = n.size, hip = n.y + 0.92 * sc + Math.sin(this.clock * 1.6 + n.z) * 0.008, yaw = n.yaw, br = Math.sin(this.clock * 1.3 + n.x) * 0.04;
+      const look = Math.sin(this.clock * 0.25 + n.x * 0.7) > 0.7 ? 0.6 * Math.sin(this.clock * 0.8 + n.z) : 0; // 17.0: wachtenden kijken af en toe rond
+      const put = (m, i, ox, oy, rot, color, yawOff = 0) => {
+        this.e.set(rot, yaw + yawOff, 0); this.q.setFromEuler(this.e);
         this.v.set(n.x + Math.cos(yaw) * ox, oy, n.z - Math.sin(yaw) * ox); this.s.setScalar(sc);
         m.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
         if (color != null && m.instanceColor) m.setColorAt(i, this.c.setHex(color));
@@ -1054,7 +1066,7 @@ export class Traffic {
       put(P.shoe, pn * 2, 0.11 * sc, hip, 0); put(P.shoe, pn * 2 + 1, -0.11 * sc, hip, 0);
       put(P.torso, pn, 0, hip, 0, n.shirt);
       put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, br + (n.wave ? -2.6 : 0), n.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, -br, n.shirt);
-      put(P.head, pn, 0, hip + 0.63 * sc, 0, n.skin); put(P.hair, pn, 0, hip + 0.63 * sc, 0, n.hair);
+      put(P.head, pn, 0, hip + 0.63 * sc, 0, n.skin, look); put(P.hair, pn, 0, hip + 0.63 * sc, 0, n.hair, look);
       pn++;
     }
     for (const a of this.agents) {
@@ -1068,9 +1080,12 @@ export class Traffic {
         const x = A.x - fz * a.side, z = A.z + fx * a.side, yaw = Math.atan2(fx, fz), sc = a.size;
         a.phase += (a.v || 0) * (this.dt || 0.016) * 2.6;
         const sw = Math.sin(a.phase * 2) * 0.55 * Math.min(1, (a.v || 0) / 1.2);
-        const hip = A.y + 0.92 * sc;
-        const put = (m, i, ox, oy, rot, color) => {
-          this.e.set(rot, yaw, 0); this.q.setFromEuler(this.e);
+        // 17.0: op en neer bij elke stap, af en toe omkijken, een deel trekt een rolkoffer (reizigers)
+        const hip = A.y + 0.92 * sc + Math.abs(Math.sin(a.phase * 2)) * 0.035 * Math.min(1, (a.v || 0) / 1.2);
+        if (a.koffer === undefined) a.koffer = (a.size * 1000 % 1) < 0.22;
+        const look = Math.sin(this.clock * 0.35 + a.phase * 0.1 + a.size * 40) > 0.8 ? 0.55 * Math.sin(this.clock * 1.1 + a.size * 9) : 0;
+        const put = (m, i, ox, oy, rot, color, yawOff = 0) => {
+          this.e.set(rot, yaw + yawOff, 0); this.q.setFromEuler(this.e);
           this.v.set(x + Math.cos(yaw) * ox, oy, z - Math.sin(yaw) * ox); this.s.setScalar(sc);
           m.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
           if (color != null && m.instanceColor) m.setColorAt(i, this.c.setHex(color));
@@ -1078,8 +1093,13 @@ export class Traffic {
         put(P.leg, pn * 2, 0.11 * sc, hip, sw, a.pants); put(P.leg, pn * 2 + 1, -0.11 * sc, hip, -sw, a.pants);
         put(P.shoe, pn * 2, 0.11 * sc, hip, sw); put(P.shoe, pn * 2 + 1, -0.11 * sc, hip, -sw);
         put(P.torso, pn, 0, hip, 0, a.shirt);
-        put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, -sw * 0.8, a.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, sw * 0.8, a.shirt);
-        put(P.head, pn, 0, hip + 0.63 * sc, 0, a.skin); put(P.hair, pn, 0, hip + 0.63 * sc, 0, a.hair);
+        put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, -sw * 0.8, a.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, a.koffer ? 0.55 : sw * 0.8, a.shirt);
+        put(P.head, pn, 0, hip + 0.63 * sc, 0, a.skin, look); put(P.hair, pn, 0, hip + 0.63 * sc, 0, a.hair, look);
+        if (a.koffer && this.suitcases && this.suitN < 200) { // rolkoffer schuin achter de rechterhand
+          const j = this.suitN++; this.e.set(0.35, yaw, 0); this.q.setFromEuler(this.e);
+          this.v.set(x - Math.cos(yaw) * 0.32 * sc - fx * 0.45, A.y + 0.32, z + Math.sin(yaw) * 0.32 * sc - fz * 0.45); this.s.setScalar(sc);
+          this.suitcases.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); this.suitcases.setColorAt(j, this.c.setHex([0x1d2b3a, 0x7a1f2b, 0x2f3b2c, 0x444a52][Math.floor(a.size * 37) % 4]));
+        }
         pn++;
         continue;
       }
@@ -1088,7 +1108,7 @@ export class Traffic {
       const cov = this.coverLight(a, h, light);
       // voertuig-LOD: vanaf ±70 m de versie zonder interieur (met marge, zodat hij niet heen en weer springt);
       // het voertuig waarin of waarmee de speler rijdt altijd volledig
-      { const d = Math.hypot(h.x - player.x, h.z - player.z); a.lodFar = !a.player && !a.rider && (a.lodFar ? d > 62 : d > 72); }
+      { const d = Math.hypot(h.x - player.x, h.z - player.z); a.lodFar = !a.player && !a.rider && (a.lodFar ? d > 62 : d > 72); a.lodBox = a.lodFar && BOX_DIM[a.kind] && (a.lodBox ? d > 210 : d > 230); }
       const lift = a.kind === 'train' || a.kind === 'metro' ? 0.2 : a.kind === 'tram' ? 0.05 : 0;
       if (a.emergency === undefined) a.emergency = a.secs && a.secs[0] && ['police', 'ambulance', 'fire'].includes(a.secs[0].m) ? a.secs[0].m : null;
       // deuren open bij een halte (AI) of als de bestuurder ze opent
@@ -1097,6 +1117,13 @@ export class Traffic {
       a.doorsOpen = doorsOpen; a.doorF = Math.max(0, Math.min(1, (a.doorF || 0) + (doorsOpen ? 1 : -1) * (this.dt || 0.016) / 1.4));
       for (const s of a.secs) {
         const M = this.meshes[s.m];
+        if (a.lodBox && this.boxN < 2500) { // ver weg: alleen een vorm met de afmetingen en kleur van het voertuig
+          const f = this.behind(a, s.off - s.len / 2 + 0.3, A), b = this.behind(a, s.off + s.len / 2 - 0.3, Bp), [w, hh] = BOX_DIM[a.kind];
+          this.e.set(-Math.atan2(f.y - b.y, Math.hypot(f.x - b.x, f.z - b.z) || 1), Math.atan2(f.x - b.x, f.z - b.z), 0); this.q.setFromEuler(this.e);
+          this.v.set((f.x + b.x) / 2, (f.y + b.y) / 2 + lift, (f.z + b.z) / 2); this.s.set(w, hh, s.len - 0.4);
+          const j = this.boxN++; this.boxMesh.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); this.boxMesh.setColorAt(j, this.c.setHex(a.color || 0xdddddd).multiply(cov)); this.lodStat.blok++;
+          continue;
+        }
         if (M.n >= M.max) continue;
         const bog = Math.max(0.5, s.len / 2 - 2);
         const f = this.behind(a, s.off - bog, A), fx = f.x, fy = f.y, fz = f.z;
@@ -1117,6 +1144,18 @@ export class Traffic {
         this.putTrim(M, a.lodFar, cov);
         if (s.beacon) { const side = Math.floor(this.clock * 5) % 2 ? 'L' : 'R', Bm = this.meshes['beacon' + s.beacon + side]; if (Bm && Bm.n < Bm.max) { const j = Bm.n++; for (const m of Object.values(Bm.set)) m.setMatrixAt(j, this.m4); } }
         if (s === a.secs[0] && !s.flip) this.headSign(a, s, yaw, this.v.x, this.v.y, this.v.z, player);
+        // 17.0: remlichten (vertragen of stilstaan) en richtingaanwijzers (vlak voor een bocht op een kruispunt) bij auto's en bussen dichtbij
+        if (s === a.secs[0] && (a.kind === 'car' || a.kind === 'bus') && this.carLights && Math.hypot(fx - player.x, fz - player.z) < 120) {
+          const brake = (a.vPrevL !== undefined && a.v < a.vPrevL - 0.05) || a.v < 0.3; a.vPrevL = a.v;
+          const c1 = a.route[1] && a.route[1].e, turn = c1 && c1.conn ? (c1.t0[0] * c1.t1[1] - c1.t0[1] * c1.t1[0]) : 0;
+          const r0 = a.route[0], left = r0 ? (r0.dir > 0 ? r0.e.len - a.d : a.d) : 99, blink = Math.abs(turn) > 0.3 && left < 30 && Math.floor(this.clock * 3) % 2 === 0;
+          const rear = this.behind(a, a.L - 0.15, this.tmpRear || (this.tmpRear = {})), fr = this.behind(a, 0.15, this.tmpFront || (this.tmpFront = {}));
+          const yy = Math.atan2(fr.x - rear.x, fr.z - rear.z), cx = Math.cos(yy), sx = Math.sin(yy), half = a.kind === 'bus' ? 1.15 : 0.78, hy = a.kind === 'bus' ? 1.0 : 0.75;
+          const put = (q, side, col, sc) => { const L = this.carLights; if (L.count >= 400) return; const j = L.count++; this.v.set(q.x + cx * side * half, q.y + hy, q.z - sx * side * half); this.e.set(0, yy, 0); this.q.setFromEuler(this.e); this.s.set(sc, sc, sc); L.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); L.setColorAt(j, this.c.setHex(col)); };
+          for (const sd of [-1, 1]) put(rear, sd, brake ? 0xff1a1a : 0x7a0c0c, brake ? 1.15 : 0.85);
+          if (blink) { const sd = turn > 0 ? -1 : 1; put(rear, sd, 0xffa010, 1.25); put(fr, sd, 0xffa010, 1.25); } // rechts afslaan: rechterkant (−x in lokale assen)
+          a.indicator = blink ? (turn > 0 ? 'rechts' : 'links') : a.indicator && Math.abs(turn) > 0.3 && left < 30 ? a.indicator : null; a.brakeLight = brake;
+        }
         if (s === a.secs[0] && this.beamOn && (a.kind === 'car' || a.kind === 'bus' || a.kind === 'tram') && this.beams.count < 96 && Math.hypot(fx - player.x, fz - player.z) < 150) {
           const hd2 = this.behind(a, 0, this.tmpBeam || (this.tmpBeam = {})), j = this.beams.count++;
           this.e.set(0, yaw + (s.flip ? Math.PI : 0), 0); this.q.setFromEuler(this.e); this.v.set(hd2.x, hd2.y + 0.07, hd2.z); this.s.set(1, 1, 1);
@@ -1170,7 +1209,7 @@ export class Traffic {
       if (!this.gcSigMesh) {
         this.gcSigMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), 120);
         this.gcSigMesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(120 * 3), 3); this.gcSigMesh.frustumCulled = false; this.group.add(this.gcSigMesh);
-        this.gcPoleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 3.2, 0.16).translate(0, 1.6, 0), new THREE.MeshLambertMaterial({ color: 0x333a40 }), 60); this.gcPoleMesh.frustumCulled = false; this.group.add(this.gcPoleMesh);
+        this.gcPoleMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 3.2, 0.16).translate(0, 1.6, 0), new THREE.MeshBasicMaterial({ color: 0x4a525a }), 60); this.gcPoleMesh.frustumCulled = false; this.group.add(this.gcPoleMesh);
       }
       this.gcSignalStates();
       let n = 0, np = 0;
@@ -1200,6 +1239,9 @@ export class Traffic {
       if (D && D.n < D.max) { const j = D.n++; for (const m of Object.values(D.set)) m.setMatrixAt(j, this.m4); }
     }
     if (this.warnMesh) this.warnMesh.instanceMatrix.needsUpdate = true;
+    if (this.suitcases) { this.suitcases.count = this.suitN; this.suitcases.instanceMatrix.needsUpdate = true; if (this.suitcases.instanceColor) this.suitcases.instanceColor.needsUpdate = true; }
+    if (this.carLights) { this.carLights.instanceMatrix.needsUpdate = true; if (this.carLights.instanceColor) this.carLights.instanceColor.needsUpdate = true; }
+    if (this.boxMesh) { this.boxMesh.count = this.boxN; this.boxMesh.instanceMatrix.needsUpdate = true; if (this.boxMesh.instanceColor) this.boxMesh.instanceColor.needsUpdate = true; }
     if (this.signs) for (let i = this.signUsed; i < this.signs.length; i++) this.signs[i].visible = false;
     for (const M of Object.values(this.meshes)) for (const [kind, m] of Object.entries(M.set)) {
       m.count = !M.set.trimLo ? M.n : kind === 'trim' ? M.nHi : kind === 'trimLo' ? M.nLo : M.n;

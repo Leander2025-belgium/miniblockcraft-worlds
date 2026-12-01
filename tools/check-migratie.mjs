@@ -23,3 +23,18 @@ const R = { eigenBlokken: m.changed, wijzigingenFout: wrongEdit, restFout: wrong
 console.log(JSON.stringify(R));
 const ok = m.changed === edits.length && wrongEdit === 0 && wrongRest === 0 && diffNew > 1000;
 console.log(ok ? 'alles goed' : 'FOUT'); process.exitCode = ok ? 0 : 1;
+// TERRANOVA 17.0: versie 7 → 8 (nieuwe stationshal). Een stuk hal bewerkt op versie 7 (bevroren generator): eigen blokken
+// blijven, de rest wordt de nieuwe hal (galerijvloer op GAL.y aanwezig waar de speler niets deed)
+{
+  const { generateTile: g7old } = await import('../js/legacy/megacity-v7.js');
+  const { GAL, HALL } = await import('../js/grandcentral.js');
+  const o7 = g7old(40, 46), n8 = g7(40, 46), mine7 = { vox: o7.vox.slice(), H: o7.H, y0: o7.y0 };
+  const ed7 = []; for (let y = HALL.floor + 1; y <= HALL.floor + 3; y++) { put(mine7, 60, y, 100, B.PLANKS); ed7.push([60, y, 100, B.PLANKS]); }
+  const m7 = mergeTile(mine7, o7, n8);
+  let fout = 0; for (const [x, y, z, b] of ed7) if (at(m7, x, y, z) !== b) fout++;
+  const gx = HALL.x0 + 19 - 40 * T, gz = 6016 - 40 - 46 * T; // galerijloopstrook (west), o = -40
+  const R7 = { eigenBlokken: m7.changed, fout, galerijOud: at(o7, gx, GAL.y, gz), galerijNieuw: at(m7, gx, GAL.y, gz) };
+  console.log('v7 → v8:', JSON.stringify(R7));
+  const ok7 = m7.changed === ed7.length && fout === 0 && !R7.galerijOud && !!R7.galerijNieuw;
+  console.log(ok7 ? 'v7 → v8 goed' : 'v7 → v8 FOUT'); if (!ok7) process.exitCode = 1;
+}

@@ -218,6 +218,56 @@ class TaxiShift extends Shift {
   }
 }
 
+// ---------- TERRANOVA 17.0: piloot, vracht- en bestelwagen, scheepskapitein ----------
+// Piloot (js/aircraft.js FlightControl): opstijgen, minstens 120 m hoog en 3 km ver vliegen, en daarna zacht landen
+// (een harde landing zet het toestel terug en kost punten); stiptheid: binnen 8 minuten.
+class PilotShift extends Shift {
+  constructor(career, fc) { super(career, 'piloot', 'Piloot'); this.fc = fc; this.pl = fc.pl; this.title += ` · ${fc.pl.T?.name || 'vlucht'}: opstijgen, 3 km vliegen, landen`; this.maxAlt = 0; this.dist = 0; this.last = { x: fc.pl.pos.x, z: fc.pl.pos.z }; this.airborne = false; this.n = 3; this.g0 = null; }
+  update(dt) {
+    const fc = this.g.drive; if (!fc || fc !== this.fc) return 'afgebroken';
+    const pl = this.pl; this.t += dt; this.comfort(pl.speed, dt, 4.5);
+    const ground = this.g0 ?? (this.g0 = pl.pos.y), alt = pl.pos.y - ground; this.maxAlt = Math.max(this.maxAlt, alt);
+    this.dist += Math.hypot(pl.pos.x - this.last.x, pl.pos.z - this.last.z); this.last = { x: pl.pos.x, z: pl.pos.z };
+    if (!this.airborne && alt > 20) { this.airborne = true; this.served.push({ halte: 'opgestegen', t: Math.round(this.t) }); }
+    if (this.airborne && this.maxAlt > 120 && this.dist > 3000 && this.served.length === 1) this.served.push({ halte: 'kruishoogte en 3 km', t: Math.round(this.t) });
+    if (pl.speed < 0.5 && pl.speed0 > 20 && alt < 2) this.penalty('harde landing (toestel teruggezet)', 35); pl.speed0 = pl.speed;
+    if (this.served.length === 2 && alt < 1 && pl.speed < 3) { if (this.t > 480) this.penalty(`${Math.round((this.t - 480) / 60)} min te laat`, 10); this.served.push({ halte: 'geland', t: Math.round(this.t) }); return 'klaar'; }
+    this.left = this.served.length === 0 ? 'opstijgen' : this.served.length === 1 ? `nog ${Math.max(0, Math.round(3000 - this.dist))} m, ${Math.max(0, Math.round(120 - this.maxAlt))} m hoger` : 'landen';
+    return null;
+  }
+}
+// Vrachtwagen- of bestelwagenchauffeur: lading ophalen bij een laadplek en afleveren op een tweede adres (echte wegen)
+class DeliveryShift extends TaxiShift {
+  constructor(career, drive) {
+    super(career, drive); this.kind = 'vracht'; this.title = 'Vrachtwagenchauffeur'; this.stage = 0; this.pickup = this.dest;
+    const p = this.pickup, g = career.g, roads = g.traffic && g.traffic.net ? [...g.traffic.net.edges.values()].filter(e => e.net === 'road') : [];
+    let drop = null; for (let k = 0; k < 80 && !drop; k++) { const e = roads[Math.floor(Math.random() * roads.length)]; if (!e) break; const i = 3 * Math.floor(Math.random() * (e.pts.length / 3)), x = e.pts[i], z = e.pts[i + 2], d = Math.hypot(x - p.x, z - p.z); if (d > 400 && d < 1500) drop = { x, z, d }; }
+    this.drop = drop || { x: p.x + 600, z: p.z, d: 600 }; this.title += ` · ophalen (${Math.round(p.d)} m) en leveren (${Math.round(this.drop.d)} m verder)`; this.n = 2;
+  }
+  update(dt) {
+    const r = super.update(dt);
+    if (r === 'klaar' && this.stage === 0) { this.stage = 1; this.served[this.served.length - 1].halte = 'lading opgehaald'; this.dest = this.drop; this.expect = this.t + this.drop.d * 1.4 / 8 + 30; this.g.toast?.('📦 Lading opgehaald · rij naar het afleveradres'); return null; }
+    if (r === 'klaar') this.served[this.served.length - 1].halte = 'afgeleverd';
+    return r;
+  }
+}
+// Scheepskapitein (js/drive.js, schip aan het roer): varen naar een aanlegpunt verderop op het water, rustig aankomen
+class CaptainShift extends Shift {
+  constructor(career, drive) {
+    super(career, 'schip', 'Scheepskapitein'); this.d = drive; const g = career.g, p = g.player.pos;
+    const water = g.traffic && g.traffic.net ? [...g.traffic.net.edges.values()].filter(e => e.net === 'water' || e.net === 'sea') : [];
+    let dest = null; for (let k = 0; k < 80 && !dest; k++) { const e = water[Math.floor(Math.random() * water.length)]; if (!e) break; const i = 3 * Math.floor(Math.random() * (e.pts.length / 3)), x = e.pts[i], z = e.pts[i + 2], d = Math.hypot(x - p.x, z - p.z); if (d > 500 && d < 3000) dest = { x, z, d }; }
+    this.dest = dest || { x: p.x + 800, z: p.z, d: 800 }; this.title += ` · aanleggen ${Math.round(this.dest.d)} m verder`; this.n = 1; this.limit = 12;
+  }
+  update(dt) {
+    const d = this.g.drive; if (!d || d !== this.d) return 'afgebroken';
+    this.t += dt; const v = Math.abs(d.a?.v || 0), p = this.g.player.pos; this.comfort(v, dt, 0.8); if (v > this.limit * 1.1) this.overT += dt;
+    this.left = Math.round(Math.hypot(this.dest.x - p.x, this.dest.z - p.z));
+    if (this.left < 45 && v < 0.6) { this.served.push({ halte: 'aangelegd', t: Math.round(this.t) }); return 'klaar'; }
+    return null;
+  }
+}
+
 export class Career {
   constructor(game) {
     this.g = game; this.shift = null; this.placed = new Set(); this.hudEl = null;
@@ -258,6 +308,10 @@ export class Career {
     const g = this.g, rail = g.alpRail, d = g.drive;
     if (rail && rail.player) return { kind: 'trein', label: '🚆 Start treindienst (volgende 3 stations)' };
     if (d && d.mode === 'drive' && d.bus) return { kind: 'bus', label: '🚌 Start busdienst (4 haltes)' };
+    if (d && d.pl && d.pl.T && d.throttle !== undefined) return { kind: 'piloot', label: '✈ Start vlucht (opstijgen, 3 km, landen)' };
+    if (d && d.mode === 'drive' && d.a && d.a.kind === 'ship') return { kind: 'schip', label: '🚢 Start vaart (aanleggen verderop)' };
+    const model = d && d.car && d.car.secs && d.car.secs[0] && d.car.secs[0].m;
+    if (d && d.mode === 'drive' && d.car && !d.bus && (model === 'van' || /truck/i.test(model || ''))) return { kind: 'vracht', label: '🚚 Start vrachtdienst (ophalen en leveren)' };
     if (d && d.mode === 'drive' && d.car && !d.bus) return { kind: 'taxi', label: '🚕 Start taxidienst (klant naar een bestemming)' };
     if (d && d.mode === 'drive' && d.rail && d.a) return { kind: d.a.kind === 'metro' ? 'metro' : 'tram', label: d.a.kind === 'metro' ? '🚇 Start metrodienst (4 haltes)' : '🚊 Start tramdienst (4 haltes)' };
     return null;
@@ -266,6 +320,9 @@ export class Career {
     const a = this.available(); if (!a || this.shift) return null;
     if (a.kind === 'trein') { const s = new TrainShift(this, this.g.alpRail); if (!s.targets.length) { this.g.toast?.('Geen stations meer voor je op deze lijn'); return null; } this.shift = s; }
     else if (a.kind === 'taxi') this.shift = new TaxiShift(this, this.g.drive);
+    else if (a.kind === 'piloot') this.shift = new PilotShift(this, this.g.drive);
+    else if (a.kind === 'vracht') this.shift = new DeliveryShift(this, this.g.drive);
+    else if (a.kind === 'schip') this.shift = new CaptainShift(this, this.g.drive);
     else this.shift = new RoadShift(this, this.g.drive, a.kind);
     this.g.toast?.(`📋 Dienst gestart: ${this.shift.title}`); return this.shift;
   }
@@ -303,7 +360,7 @@ export class Career {
     const s = this.shift;
     if (!s) { if (!el.hidden) el.hidden = true; return; }
     const n = s.targets ? s.targets.length : s.n, next = s.targets ? s.targets[s.served.length]?.name : null;
-    const txt = s.kind === 'taxi' ? `📋 ${s.title} · nog ${s.left ?? '…'} m (stop binnen 20 m) · score nu ${s.score()}` : `📋 ${s.title} · ${s.served.length}/${n} bediend${next ? ` · volgende: ${next}` : ''} · score nu ${s.score()}`;
+    const txt = s.kind === 'piloot' ? `📋 ${s.title} · ${s.left ?? '…'} · score nu ${s.score()}` : (s.kind === 'taxi' || s.kind === 'vracht' || s.kind === 'schip') ? `📋 ${s.title} · nog ${s.left ?? '…'} m (stop binnen 20 m) · score nu ${s.score()}` : `📋 ${s.title} · ${s.served.length}/${n} bediend${next ? ` · volgende: ${next}` : ''} · score nu ${s.score()}`;
     if (el.textContent !== txt) el.textContent = txt; el.hidden = false;
   }
   html() {

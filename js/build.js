@@ -43,6 +43,7 @@ export class Builder {
     if (from === b) return false;
     if (!w.set(x, y, z, b)) return false;
     if (this.g.career) { if (b) this.g.career.onPlace(x, y, z); else this.g.career.onBreak(x, y, z); }
+    this.g.builtRoads?.mark(x, z); // 17.0: zelfgebouwde wegen opnieuw zoeken
     this.g.mp?.localEdit(x, y, z, b); // samen spelen: de server bevestigt en stuurt het naar de anderen // carrière: wat de speler zelf bouwt (js/career.js)
     if (this.cur) {
       const k = x + ',' + y + ',' + z, e = this.cur.get(k);

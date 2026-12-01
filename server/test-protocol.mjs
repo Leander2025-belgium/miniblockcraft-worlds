@@ -97,9 +97,30 @@ try {
   const wE = await E.next(m => m.t === 'welcome');
   check('toegangswachtwoord', rD.why === 'toegang geweigerd' && !!wE.id);
   E.ws.close();
+  // TERRANOVA 17.0: rollen (bouwwachtwoord) en voertuigsynchronisatie
+  srv.kill('SIGTERM'); await sleep(500);
+  srv = await start({ MP_BUILD_TOKEN: 'bouw42' });
+  const F = await client({ name: 'Fien', room: 'rol', pos: { x: 0, y: 10, z: 0, yaw: 0 }, buildToken: 'bouw42' });
+  const wF = await F.next(m => m.t === 'welcome');
+  const K = await client({ name: 'Koen', room: 'rol', pos: { x: 1, y: 10, z: 0, yaw: 0 } });
+  const wK = await K.next(m => m.t === 'welcome');
+  K.send({ t: 'build', x: 1, y: 11, z: 0, b: 5 }); const rK = await K.next(m => m.t === 'reject' && m.what === 'build');
+  F.send({ t: 'build', x: 0, y: 11, z: 1, b: 9 }); const bF = await K.next(m => m.t === 'build');
+  check('rollen', wF.role === 'bouwer' && wK.role === 'kijker' && /alleen kijken/.test(rK.why) && bF.b === 9, { f: wF.role, k: wK.role, why: rK.why });
+  F.send({ t: 'pos', x: 5, y: 10, z: 0, yaw: 0.5, veh: { kind: 'tram', x: 5, y: 10, z: 0, yaw: 0.5, L: 30 } });
+  const pv = await K.next(m => m.t === 'pos' && m.id === wF.id && m.veh);
+  F.send({ t: 'pos', x: 6, y: 10, z: 0, yaw: 0.5, veh: { kind: 'ufo', x: 6, y: 10, z: 0, yaw: 0 } });
+  await sleep(200); const pv2 = K.msgs.filter(m => m.t === 'pos' && m.id === wF.id).pop();
+  check('voertuig gedeeld', pv.veh.kind === 'tram' && pv.veh.L === 30 && pv2.x === 6 && !pv2.veh, { pv: pv.veh, pv2 });
+  // opnieuw aanmelden na een onderbreking: de bouwacties komen opnieuw mee
+  F.ws.close(); await sleep(200);
+  const F2 = await client({ name: 'Fien', room: 'rol', pos: { x: 0, y: 10, z: 0, yaw: 0 }, buildToken: 'bouw42' });
+  const wF2 = await F2.next(m => m.t === 'welcome');
+  check('opnieuw verbinden', wF2.edits.some(e => e[3] === 9) && wF2.role === 'bouwer', wF2.edits);
+  F2.ws.close(); K.ws.close();
 } catch (e) { fails.push('uitzondering: ' + e.message); }
-srv.kill('SIGTERM');
-fs.rmSync(DATA, { recursive: true, force: true });
+srv.kill('SIGTERM'); await sleep(600); // eerst de server laten afsluiten (hij bewaart nog)
+try { fs.rmSync(DATA, { recursive: true, force: true }); } catch { /* opgeruimd door het systeem */ }
 console.log('multiplayer:', JSON.stringify(R));
 console.log(fails.length ? 'FOUT: ' + fails.join(', ') : 'alles goed');
 process.exitCode = fails.length ? 1 : 0;
