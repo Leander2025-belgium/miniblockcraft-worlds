@@ -586,6 +586,10 @@ export function rasterize(osm, lat0, lon0, size, onProgress, scale = 1, opts = {
   for (const [l, t] of boatLines) if (inTileLineEarly(l)) paths.push({ type: t, pts: l.flat() });
   const lampSpots = [];      // automatische straatlantaarns
   const hasOsmLamps = (osm.pois || []).some(q => q[2] === 'lamp');
+  // TERRANOVA 17.0: straatmeubilair langs voetpaden en in voetgangersstraten (als de kaart er zelf geen heeft):
+  // om de 30 m afwisselend een bank, een vuilnisbak en een lantaarn, naast het pad
+  const furnSpots = [];
+  const hasOsmBenches = (osm.pois || []).some(q => q[2] === 'bench');
   const MAJOR = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'trunk_link', 'primary_link', 'secondary_link']);
   const NO_CARS = new Set(['footway', 'path', 'cycleway', 'steps', 'pedestrian', 'track', 'bridleway']);
   const offsetLine = (l, off) => {
@@ -622,6 +626,11 @@ export function rasterize(osm, lat0, lon0, size, onProgress, scale = 1, opts = {
         if (r.tags.oneway !== 'yes') paths.push({ type: ct, pts: offsetLine(r.l.slice().reverse(), lane) });
         paths.push({ type: 'walk', pts: offsetLine(r.l, width / 2 + 1.2 * scale) });
       } else if (r.hw === 'footway' || r.hw === 'pedestrian' || r.hw === 'path') paths.push({ type: 'walk', pts: r.l.flat() });
+      if (!hasOsmBenches && !isBridge && (r.hw === 'footway' || r.hw === 'pedestrian' || (r.hw === 'path' && r.tags.surface !== 'ground'))) {
+        const off = width / 2 + 1 * scale, side = offsetLine(r.l, off), pl = []; for (let i = 0; i < side.length; i += 2) pl.push([side[i], side[i + 1]]);
+        let next = 15 * scale, k = 0;
+        strokeLine(pl, 1, size, (x, z, d, along) => { if (along < next || d > 0.5) return; next = along + 30 * scale; furnSpots.push([x, z, ['bench', 'bin', 'bench', 'lamp'][k++ % 4]]); });
+      }
       if (!hasOsmLamps && !foot && blk === B.ASPHALT && !isBridge) {
         let next = 12 * scale;
         strokeLine(r.l, 1, size, (x, z, d, along) => {
@@ -1177,6 +1186,15 @@ export function rasterize(osm, lat0, lon0, size, onProgress, scale = 1, opts = {
   for (const [x, z] of lampSpots) {
     const s2 = nearSidewalk(x, z, 7 * scale);
     if (s2) lamp(...s2);
+  }
+  // straatmeubilair langs voetpaden: alleen op vrije grond naast het pad (niet op de weg, in het water of in een gebouw)
+  const PAVED = new Set([B.ASPHALT, B.LINE_WHITE, B.RAIL, B.BALLAST].filter(Boolean));
+  for (const [x, z, kind] of furnSpots) {
+    if (!free(x, z)) continue;
+    const g0 = gyc(x, z); if (PAVED.has(vox[(z * size + x) * H + g0])) continue;
+    if (kind === 'bench') { set(x, g0 + 1, z, B.PLANKS); for (const [dx, dz] of [[1, 0], [0, 1]]) if (free(x + dx, z + dz) && gyc(x + dx, z + dz) === g0) { set(x + dx, g0 + 1, z + dz, B.PLANKS); break; } }
+    else if (kind === 'bin') set(x, g0 + 1, z, B.PAINT_GREEN);
+    else if (!hasOsmLamps) lamp(x, z);
   }
 
   // perrons: verhoogd, witte veiligheidslijn, overkapping van glas op palen, banken, lampen en naambordjes
