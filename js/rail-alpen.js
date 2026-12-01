@@ -4,6 +4,8 @@ import { trackOffset, LIFTS, PATCHES, HEMEL, MW, ML, SUMMIT_XZ, STATIONS as CABL
 
 export const SERVICES = [
   { id: 'ICE', line: 'HSL', name: 'ICE', liv: 'ICE', cars: ['iceHead', 'ice', 'ice', 'dining', 'ice', 'iceHead'], vmax: 69, h: 1200, acc: 0.8 },
+  // TERRANOVA 17.0: Terranova Express, het referentietreinmodel (js/train-tx17.js), op de hogesnelheidslijn
+  { id: 'TX', line: 'HSL', name: 'Terranova Express', liv: 'TX', cars: ['txCab', 'txMid', 'txMid', 'txMid', 'txMid', 'txCab'], vmax: 75, h: 2400, acc: 0.9 },
   { id: 'IC', line: 'NZ', name: 'IC Noord-Zuid', liv: 'IC', stops: ['Sneeuwbrück', 'Grenspas', 'Reuzenberg Hauptbahnhof', 'Hemelpoort'], cars: ['loco', 'coach1', 'coach2', 'dining', 'coach2', 'coach2'], vmax: 39, h: 1800 },
   { id: 'AE', line: 'AE', name: 'IC Alpenexpress', liv: 'AE', stops: ['Wolkendorf', 'Reuzendal', 'Reuzenberg Hauptbahnhof', 'Oostpoort'], cars: ['loco', 'coach1', 'coach2', 'dining', 'coach2'], vmax: 44, h: 3600 },
   { id: 'RB', line: 'AE', name: 'Reuzenberg Bahn', liv: 'RB', cars: ['regCab', 'regMid', 'regCab'], vmax: 33, h: 3600, acc: 0.9 },
