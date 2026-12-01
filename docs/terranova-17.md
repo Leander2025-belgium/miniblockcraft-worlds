@@ -181,6 +181,33 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
   Wildernis, België en Bouwwereld, plus een kaart "Verder spelen" met de laatst gespeelde wereld. De rij scrollt
   horizontaal op de telefoon. Laadschermen en panelen zijn niet vernieuwd.
 
+### Ronde 4 (2026-12-01) — Alpen, echte steden en het referentietreinmodel
+
+- **Referentietreinmodel Terranova Express (fase 8)** in js/train-tx17.js:
+  - De bak is een echte gebogen doorsnede over de lengte: licht ingesnoerde zijwanden, afgerond dak, schortplaat.
+  - De neus is hetzelfde profiel dat over 6 m vloeiend smaller en lager wordt, met een omlopende voorruit.
+  - Verder: ledkoplampen en sluitlichten op het neusoppervlak, beklede draaistellen met remschijven en luchtvering,
+    een enkelarmige pantograaf met isolatoren, balgen tussen de rijtuigen, deuren met een ledrand, en een
+    bestuurderscabine achter de ruit (lessenaar, schermen, stoel).
+  - Drie detailniveaus: volledig tot 160 m (7.886 driehoeken voor de kop), daarna een middenniveau (432), en vanaf
+    450 m de bestaande eenvoudige doos (48).
+  - Rijdt als dienst TX (6 rijtuigen) op de hogesnelheidslijn van de Alpen, met de bestaande spoorfysica: 320 t,
+    gespreide aandrijving, betere luchtweerstand dan de ICE. Gemeten: 0 → 100 km/u in 28 s, remweg vanaf 100 km/u 255 m.
+  - Foto's: docs/terranova-17/tx17-kop.png, tx17-zijkant.png en tx17-niveaus.png.
+  - De andere treinen en de treinen in de stadswerelden gebruiken het nieuwe model nog niet.
+- **Alpen (fase 10)**, generatorversie 15:
+  - 8 bergmeren tussen 1.200 en 2.600 m. De plekken worden vanzelf gekozen, ver van spoor, dorpen, kabelbanen,
+    paden en gebouwen. Elk meer ligt in een uitgeschuurde kom met een schuine wand en een stenen dam aan de lage oever.
+  - Rotsblokken (vaker boven de boomgrens) en puinhellingen onder steile wanden.
+  - De oude Reuzenberg is exact gelijk gebleven. Bewerkte stukken blijven zoals je ze gebouwd hebt.
+- **Echte steden (fase 10)**, omzettingsversie 11:
+  - Langs voetpaden en in voetgangersstraten staan om de 30 m afwisselend een bank, een vuilnisbak en een lantaarn.
+  - Dat gebeurt alleen als de kaart zelf geen banken heeft, en nooit op de weg, in het water of zwevend.
+  - Gebouwhoogtes, terrein, bruggen en rivieren zijn in deze ronde niet aangepast.
+- **Meting op een echte GPU of telefoon (fase 16)**: niet mogelijk in deze testomgeving, want die heeft geen grafische
+  kaart. De knop "📊 Prestatietest op dit toestel" in het hoofdmenu meet op je eigen toestel. Het resultaat kun je
+  kopiëren en doorsturen.
+
 ## 2. Gedeeltelijk gebouwd
 
 | Fase | Wat er is | Wat ontbreekt |
@@ -190,9 +217,9 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 | 3 Megatower | kroon, observatieplatform | nieuwe gevelzones, terrassen, interieurs |
 | 4 Grand Central | hal, galerijen, restaurants met personeel en klanten, perrons, tram −1, metro −2, vier lijnen | realistische vertragingen; gesimuleerde treinen niet aan een exacte vertrektijd gekoppeld |
 | 7 Winkels | winkelgedrag van bewoners, galerijwinkels | Galleria en Grand Boulevard visueel vernieuwen |
-| 8 Voertuigen | derde LOD-niveau, remlichten, knipperlichten | een volledig nieuw referentietreinmodel, nieuwe interieurs |
+| 8 Voertuigen | derde LOD-niveau, remlichten, knipperlichten, referentietrein Terranova Express (Alpen) | het nieuwe model voor de andere treinen en in de stadswerelden; nieuwe interieurs |
 | 9 Bewoners | gezinnen, collega's, studenten, stationsmedewerkers | uitbreiding naar Greenisland en Alpen; geen skeletanimatie |
-| 10 Werelden | wildernis: dorpen, wegen, bruggen, torens | Alpen en OSM-steden, bergmeren |
+| 10 Werelden | wildernis: dorpen, wegen, bruggen, torens; Alpen: bergmeren, rotsblokken, puin; echte steden: straatmeubilair langs voetpaden | OSM-gebouwhoogtes, bruggen en rivieren; bergdorpen en bossen in de Alpen niet vernieuwd |
 | 11 Zelfgebouwde infra | wegen en spoor in de bouwwereld | seinen, wissels tussen zelfgebouwde sporen, bushaltes, verkeerslichten, andere werelden |
 | 12 Carrières | piloot, vracht, schip | voertuigontgrendelingen |
 | 13 Multiplayer | rollen, voertuigen, opnieuw verbinden | TLS zelf (draait achter een proxy met wss://), gedeelde ritten in hetzelfde voertuig |
@@ -203,11 +230,8 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 
 - Fase 6: echte nieuwe stadsdelen met eigen gebouwtypes. Er zijn alleen een rivierpromenade en wijknamen.
 - Fase 15: vernieuwde laadschermen en panelen. Alleen de wereldkiezer in het hoofdmenu is nieuw.
-- Fase 16: prestatiewerk buiten de LOD van voertuigen. Een meting op een echte GPU of telefoon kan in deze
-  testomgeving niet: die heeft geen GPU en geen toestel, alleen SwiftShader. De ingebouwde benchmark
-  (Instellingen → Benchmark) kan dat op een echt toestel meten.
-- Alpen en OSM-steden: in deze ronde niet aangepakt.
-- Een volledig nieuw referentietreinmodel: niet gebouwd.
+- Fase 16: prestatiewerk buiten de LOD van voertuigen.
+- Fase 16: een meting op een echte GPU of telefoon. Die moet op een echt toestel gebeuren, met de prestatietest in het spel.
 - Fase 17: gameplaytests voor trein, winkelcentrum en carrière, op de manier van de hyperlooptest.
 - Fase 20: de acceptatiecriteria voor een afgeronde release zijn niet gehaald. Deze versie heet daarom
   **TERRANOVA 17.0 — ONTWIKKELVERSIE**.
@@ -280,6 +304,14 @@ Andere werelden (omdat `game.js` met het opstappen en de shader voor alle wereld
 geslaagd — belgie, carriere16, de 12 Greenisland-tests, kaart-laptop, materieel, metroremise, nooduitgang, ov-ronde2,
 reizigers, remise, stoomrook, terugvliegen, trein-doorlopen, trein-instappen-telefoon, treinmodellen, treinsim,
 wereldbouwer en wissels (opslaan-herladen en savegame staan hierboven). Een duurtest is niet gedaan.
+
+### Ronde 4
+
+- tools/check-tx17.mjs (maten, vlakken naar buiten, drie detailniveaus, neus, lichten): geslaagd
+- tests/browser/tx17.cjs (dienst TX rijdt, fysica, deuren, stroomafnemer, detailniveaus op 30/300/900 m, zelf rijden): geslaagd
+- tools/check-alpen17.mjs (8 bergmeren: water, geen lekken, geen steile wanden, geen spoor of gebouw; rotsblokken en puin): geslaagd
+- tools/check-reuzenberg.mjs (oude berg exact gelijk), check-alpen-buildings, check-alpen-rail: geslaagd
+- tools/check-osm17.mjs (straatmeubilair, niets op de weg of zwevend) en check-osm-terrain: geslaagd
 
 ### Ronde 3
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-12-01b — branch `terranova-17` (ronde 4)
+
+### Nieuw
+- 🚄 Terranova Express: nieuw referentietreinmodel met gebogen bak en neus, omlopende voorruit, cabine en drie detailniveaus (dienst TX in de Alpen).
+- 🏔 Alpen: 8 bergmeren, rotsblokken en puinhellingen.
+- 🪑 Echte steden: banken, vuilnisbakken en lantaarns langs voetpaden.
+
+### Niet gedaan
+- Een meting op een echte GPU of telefoon (kan alleen op een echt toestel, met de prestatietest in het spel).
+
 ## TERRANOVA 17.0 (ontwikkelversie) · 2026-12-01 — branch `terranova-17` (ronde 3)
 
 ### Nieuw
