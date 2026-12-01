@@ -1,5 +1,16 @@
 # Changelog
 
+## TERRANOVA 17.0 (ontwikkelversie) · 2026-12-01 — branch `terranova-17` (ronde 3)
+
+### Nieuw
+- 🚆 Zelfgebouwd spoor in de bouwwereld wordt door treinen gebruikt, met een controle op het vrijprofiel.
+- 🧳 Wandelaars met rolkoffers; figuren die omkijken en ademen; restaurantklanten die eten, obers met een dienblad.
+- 🏞 Rivierpromenade met banken, lantaarns en terrassen; wijknamen op de kaart van Megatower City.
+- 🗺 Wereldkaarten in het hoofdmenu, plus "Verder spelen".
+
+### Niet gedaan
+- Alpen en OSM-steden, het nieuwe treinmodel, en een meting op een echte GPU of telefoon.
+
 ## TERRANOVA 17.0 (ontwikkelversie) · 2026-11-30a — branch `terranova-17` (ronde 2)
 
 ### Nieuw

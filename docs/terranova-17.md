@@ -163,6 +163,24 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 
   Bij het standaardzaad zijn dat 21 dorpen, 20 wegen en 44 torens.
 
+### Ronde 3 (2026-12-01) — punten uit de tweede lijst "niet gebouwd"
+
+- **Zelf spoor (fase 11).** Een spoor dat met de wereldbouwer in de bouwwereld wordt gelegd (ballast met twee rails),
+  wordt herkend als spoor in het verkeersnet (`builtRailPaths` in js/builtroads.js). Rechte stukken van minstens 10 m
+  tellen mee; korte gaten en hoogtestappen van één blok mogen. Een blok in het vrijprofiel (5 m hoog, 2 m opzij)
+  geeft een melding en geen spoor. Vanaf 500 m spoor zet het verkeer treinen in. Getest: 2 × 300 m spoor → 1 trein.
+- **Animaties voor figuren (fase 9).** Wandelaars veren in de heup en kijken om zich heen. Ongeveer 22 % trekt een
+  rolkoffer met de arm naar achter. Bewoners ademen en kijken rond. Restaurantklanten eten (arm naar de mond),
+  personeel gebaart en obers dragen een dienblad. Het blijven blokfiguren: armen draaien in het schoudergewricht,
+  er zijn geen skeletten of motion capture.
+- **Stadsdelen (fase 6).** Langs de rivier in Megatower City ligt nu een promenade met granieten strook, banken,
+  lantaarns en terrassen. De kaart noemt de wijken Rivierpromenade, Stationsdistrict, Havenkwartier, Oude stad,
+  Winkelkwartier en Villawijk. Het gaat om nieuwe inrichting en namen binnen het bestaande raster, niet om nieuwe
+  wijken met eigen gebouwtypes.
+- **Interface (fase 15).** Het hoofdmenu heeft bovenaan een rij wereldkaarten: Megatower, Greenisland, Alpen, Metro,
+  Wildernis, België en Bouwwereld, plus een kaart "Verder spelen" met de laatst gespeelde wereld. De rij scrollt
+  horizontaal op de telefoon. Laadschermen en panelen zijn niet vernieuwd.
+
 ## 2. Gedeeltelijk gebouwd
 
 | Fase | Wat er is | Wat ontbreekt |
@@ -173,9 +191,9 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 | 4 Grand Central | hal, galerijen, restaurants met personeel en klanten, perrons, tram −1, metro −2, vier lijnen | realistische vertragingen; gesimuleerde treinen niet aan een exacte vertrektijd gekoppeld |
 | 7 Winkels | winkelgedrag van bewoners, galerijwinkels | Galleria en Grand Boulevard visueel vernieuwen |
 | 8 Voertuigen | derde LOD-niveau, remlichten, knipperlichten | een volledig nieuw referentietreinmodel, nieuwe interieurs |
-| 9 Bewoners | gezinnen, collega's, studenten, stationsmedewerkers | nieuwe animaties (koffers, omkijken), uitbreiding naar Greenisland en Alpen |
+| 9 Bewoners | gezinnen, collega's, studenten, stationsmedewerkers | uitbreiding naar Greenisland en Alpen; geen skeletanimatie |
 | 10 Werelden | wildernis: dorpen, wegen, bruggen, torens | Alpen en OSM-steden, bergmeren |
-| 11 Zelfgebouwde infra | wegen in de bouwwereld | spoorwegen, seinen, bushaltes, verkeerslichten, andere werelden |
+| 11 Zelfgebouwde infra | wegen en spoor in de bouwwereld | seinen, wissels tussen zelfgebouwde sporen, bushaltes, verkeerslichten, andere werelden |
 | 12 Carrières | piloot, vracht, schip | voertuigontgrendelingen |
 | 13 Multiplayer | rollen, voertuigen, opnieuw verbinden | TLS zelf (draait achter een proxy met wss://), gedeelde ritten in hetzelfde voertuig |
 | 14 Geluid | station, horeca, hyperloop, omroep, deuren, vliegtuigen | ruimtelijke audio per bron |
@@ -183,9 +201,13 @@ en loopt de trap af (HUD "Luchthaven"). De terugreis tot op het perron van Grand
 
 ## 3. Niet gebouwd
 
-- Fase 6: nieuwe stadsdelen in Megatower City.
-- Fase 15: een vernieuwde interface (hoofdmenu, wereldselector, laadschermen, panelen).
-- Fase 16: prestatiewerk buiten de LOD van voertuigen, en meten op een echte GPU of telefoon.
+- Fase 6: echte nieuwe stadsdelen met eigen gebouwtypes. Er zijn alleen een rivierpromenade en wijknamen.
+- Fase 15: vernieuwde laadschermen en panelen. Alleen de wereldkiezer in het hoofdmenu is nieuw.
+- Fase 16: prestatiewerk buiten de LOD van voertuigen. Een meting op een echte GPU of telefoon kan in deze
+  testomgeving niet: die heeft geen GPU en geen toestel, alleen SwiftShader. De ingebouwde benchmark
+  (Instellingen → Benchmark) kan dat op een echt toestel meten.
+- Alpen en OSM-steden: in deze ronde niet aangepakt.
+- Een volledig nieuw referentietreinmodel: niet gebouwd.
 - Fase 17: gameplaytests voor trein, winkelcentrum en carrière, op de manier van de hyperlooptest.
 - Fase 20: de acceptatiecriteria voor een afgeronde release zijn niet gehaald. Deze versie heet daarom
   **TERRANOVA 17.0 — ONTWIKKELVERSIE**.
@@ -258,6 +280,15 @@ Andere werelden (omdat `game.js` met het opstappen en de shader voor alle wereld
 geslaagd — belgie, carriere16, de 12 Greenisland-tests, kaart-laptop, materieel, metroremise, nooduitgang, ov-ronde2,
 reizigers, remise, stoomrook, terugvliegen, trein-doorlopen, trein-instappen-telefoon, treinmodellen, treinsim,
 wereldbouwer en wissels (opslaan-herladen en savegame staan hierboven). Een duurtest is niet gedaan.
+
+### Ronde 3
+
+- tools/check-builtroads.mjs (wegen + spoor + vrijprofiel): geslaagd
+- tools/check-megacity.mjs: geslaagd, 0 zwevende blokken
+- tests/browser/wegenverkeer17.cjs (wegen, lichten, spoor met trein, herladen): geslaagd
+- tests/browser/interface17.cjs (wereldkaarten op computer en Pixel 7, Megatower en bouwwereld starten via de kaart,
+  "Verder spelen"): geslaagd
+- tests/browser/reizigers-auto: geslaagd
 
 ### Regressie ronde 2 (2026-11-30, versie 2026-11-30a)
 
