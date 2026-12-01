@@ -300,6 +300,7 @@ function updateResume() {
   $('#resume').hidden = !ok;
   if (!ok) return;
   $('#btn-resume-last').textContent = `▶ Verder spelen: ${last.name}`;
+  { const tw = $('#tw-last'); if (tw) { tw.hidden = false; $('#tw-last-name').textContent = last.name; tw.onclick = () => $('#btn-resume-last').click(); } } // 17.0: wereldkiezer
   $('#btn-resume-last').onclick = () => { phoneFullscreen(); last.kind === 'map' ? playMap(last.id) : play(last.id); };
 }
 
@@ -1407,3 +1408,6 @@ $('#diag-copy')?.addEventListener('click', async () => { const t = $('#diag-text
 $('#diag-close')?.addEventListener('click', () => game && game.resume());
 window.addEventListener('error', (e) => diag('fout', String(e.message || e).slice(0, 200)));
 window.addEventListener('unhandledrejection', (e) => diag('fout (belofte)', String(e.reason && e.reason.message || e.reason).slice(0, 200)));
+
+// TERRANOVA 17.0: wereldkiezer bovenaan het menu: elke kaart start de wereld via de bestaande knop (zelfde gedrag)
+for (const el of document.querySelectorAll('.tn-world[data-world]')) el.addEventListener('click', () => { const b = document.getElementById(el.dataset.world); if (b) b.click(); });
