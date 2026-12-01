@@ -23,8 +23,9 @@ const SHOTS = process.env.SHOTS;
   await p.evaluate(([X, Z, G]) => { const g = window.blokGame(); g.player.fly = true; g.player.pos.set(X + 50, G + 30, Z + 70); }, [X, Z, G]);
   await tool([X, G, Z], [X + 100, G, Z], 'road');
   await tool([X + 50, G, Z - 50], [X + 50, G, Z + 50], 'road');
-  // 17.0: spoor van 640 m (wereldbouwer) ten zuiden van de wegen: treinen moeten erover rijden
-  await tool([X - 200, G, Z + 80], [X + 440, G, Z + 80], 'rail');
+  // 17.0: twee sporen van 300 m (wereldbouwer) ten zuiden van de wegen, binnen het geladen gebied: treinen moeten erover rijden
+  await tool([X - 100, G, Z + 80], [X + 200, G, Z + 80], 'rail');
+  await tool([X - 100, G, Z + 110], [X + 200, G, Z + 110], 'rail'); // samen meer dan 500 m spoor: dan zet het verkeer treinen in
   // middenstreep op het gras (fout)
   await p.evaluate(async ([X, Z, G]) => { const g = window.blokGame(), BL = (await import('./js/blocks.js')).B; g.builder.begin(); for (let z = Z + 20; z < Z + 40; z++) g.builder.set(X + 90, G, z, BL.LINE_WHITE); g.builder.end?.(); }, [X, Z, G]);
   const toasts = [];
