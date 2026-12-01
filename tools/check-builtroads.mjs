@@ -40,6 +40,17 @@ if (Network) {
   R.net = { stroken: roads.length, verbindingen: [...net.edges.values()].filter(e => e.conn).length, naarKruispunt: linked.length, keuzes };
   ok(roads.length === 10 && linked.length === 4 && keuzes.every(n => n >= 2), 'verkeersnet: kruispunt niet gekoppeld (elke strook naar het kruispunt moet rechtdoor of afslaan kunnen) ' + JSON.stringify(R.net));
 } else R.net = 'Network niet geëxporteerd';
+// zelfgebouwd spoor (wereldbouwer: gereedschap 'spoor'): rechte stukken worden een spoor in het net; een blok boven het
+// spoor (vrijprofiel) geeft een melding en geen spoor
+{ const WT = await import('../js/worldtools.js'), { builtRailPaths } = await import('../js/builtroads.js');
+  const v2 = new Map(), get2 = (x, y, z) => v2.has(k(x, y, z)) ? v2.get(k(x, y, z)) : (y <= G ? B.GRASS : 0);
+  for (const [x, y, z, bl] of WT.railCells([10, G, 20], [110, G, 20], get2)) v2.set(k(x, y, z), bl);
+  for (const [x, y, z, bl] of WT.railCells([40, G, 40], [40, G, 120], get2)) v2.set(k(x, y, z), bl);
+  v2.set(k(40, G + 4, 80), B.STONE);
+  const rr = builtRailPaths(get2, N, G - 4, G + 30);
+  R.spoor = { stukken: rr.segments, sporen: rr.paths.length, fouten: rr.errors.map(e => e.why) };
+  ok(rr.paths.length === 1 && rr.paths[0].type === 'train' && rr.paths[0].pts[0] <= 10 && rr.paths[0].pts.at(-3) >= 110, 'spoor langs x niet herkend ' + JSON.stringify(R.spoor));
+  ok(rr.errors.length === 1 && /vrijprofiel/.test(rr.errors[0].why), 'vrijprofiel niet gecontroleerd ' + JSON.stringify(R.spoor)); }
 console.log(JSON.stringify(R, null, 1));
 if (fails.length) { console.log('FOUT:\n' + fails.join('\n')); process.exit(1); }
 console.log('alles goed');

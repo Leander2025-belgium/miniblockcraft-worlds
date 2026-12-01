@@ -49,7 +49,10 @@ export class Diners {
     const body = new THREE.BoxGeometry(0.44, 0.62, 0.26), legs = new THREE.BoxGeometry(0.4, 0.5, 0.5), head = new THREE.BoxGeometry(0.24, 0.27, 0.24);
     this.body = new THREE.InstancedMesh(body, mat.clone(), MAX); this.legs = new THREE.InstancedMesh(legs, new THREE.MeshBasicMaterial({ color: 0x2b3038 }), MAX);
     this.head = new THREE.InstancedMesh(head, mat.clone(), MAX);
-    this.group = new THREE.Group(); for (const m of [this.body, this.legs, this.head]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
+    // 17.0: armen (draaipunt in de schouder) voor eten, gebaren en lopen
+    this.arms = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.55, 0.12).translate(0, -0.26, 0), mat.clone(), MAX * 2);
+    this.figs = []; this.animT = 0; this.anim = { eten: 0, rondkijken: 0 };
+    this.group = new THREE.Group(); for (const m of [this.body, this.legs, this.head, this.arms]) { m.frustumCulled = false; m.count = 0; this.group.add(m); }
     g.scene.add(this.group); this.m = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.c = new THREE.Color();
   }
   near() { const p = this.g.player.pos; return p.x > HALL.x0 - 60 && p.x < HALL.x1 + 60 && p.z > RAIL_Z + HALL.o0 - 60 && p.z < RAIL_Z + HALL.o1 + 60 && p.y > HALL.floor - 4; }
@@ -59,35 +62,64 @@ export class Diners {
     if (soc && shop !== 'Terras') { this.crowd = this.crowd || new Map(); let c = this.crowd.get(shop); if (c === undefined) { const s = soc.shoppersAt(shop, h, this.g.society.dow()); c = s ? s.nu : 0; this.crowd.set(shop, c); } r = Math.min(1, r + c * 0.08); }
     return r;
   }
-  put(i, x, y, z, yaw, seated, shirt, skin) {
+  put(i, x, y, z, yaw, seated, shirt, skin, pose) {
     const { m, q, e } = this; e.set(0, yaw, 0); q.setFromEuler(e);
-    const bodyY = seated ? y + 0.5 + 0.31 : y + 0.85 + 0.31;
+    const bodyY = (seated ? y + 0.5 + 0.31 : y + 0.85 + 0.31) + (pose ? pose.bob || 0 : 0);
+    // armen: links en rechts naast de romp, kanteling naar voren (pitch) uit de houding
+    const P = pose || {}, sh = bodyY + 0.27, cx = Math.cos(yaw), sx = Math.sin(yaw);
+    for (const [k, side, pitch] of [[0, 1, P.armL ?? 0], [1, -1, P.armR ?? 0]]) {
+      e.set(pitch, yaw, 0, 'YXZ'); this.q2 = this.q2 || new THREE.Quaternion(); this.q2.setFromEuler(e);
+      m.compose(new THREE.Vector3(x + cx * side * 0.28, sh, z - sx * side * 0.28), this.q2, new THREE.Vector3(1, 1, 1)); this.arms.setMatrixAt(i * 2 + k, m); this.arms.setColorAt(i * 2 + k, this.c.setHex(shirt));
+    }
+    e.set(0, yaw, 0, 'XYZ');
     m.compose(new THREE.Vector3(x, bodyY, z), q, new THREE.Vector3(1, 1, 1)); this.body.setMatrixAt(i, m);
     if (seated) { const fx = -Math.sin(yaw) * 0.18, fz = -Math.cos(yaw) * 0.18; m.compose(new THREE.Vector3(x + fx, y + 0.42, z + fz), q, new THREE.Vector3(1, 0.3, 1)); }
     else m.compose(new THREE.Vector3(x, y + 0.425, z), q, new THREE.Vector3(1, 1.7, 0.5));
     this.legs.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(x, bodyY + 0.46, z), q, new THREE.Vector3(1, 1, 1)); this.head.setMatrixAt(i, m);
+    if (P.look) { e.set(P.nod || 0, yaw + P.look, 0, 'YXZ'); this.q2.setFromEuler(e); m.compose(new THREE.Vector3(x, bodyY + 0.46, z), this.q2, new THREE.Vector3(1, 1, 1)); e.set(0, yaw, 0, 'XYZ'); }
+    else m.compose(new THREE.Vector3(x, bodyY + 0.46, z), q, new THREE.Vector3(1, 1, 1));
+    this.head.setMatrixAt(i, m);
     this.body.setColorAt(i, this.c.setHex(shirt)); this.head.setColorAt(i, this.c.setHex(skin));
   }
   // wie zit er nu (opnieuw bepaald om de 30 s speltijd)
   layout() {
     const h = this.g.settings.hour ?? 12, slot = Math.floor((this.g.clock || 0) / 30); this.crowd = null;
-    let n = 0; this.stats = { zittend: 0, personeel: 0, obers: 0 };
-    for (const s of this.S.seats) { if (n >= MAX - 40) break; if (hash(s.seed, slot) < this.occupancy(s.shop, h)) { this.put(n++, s.x, s.y, s.z, s.yaw, true, SHIRTS[Math.floor(hash(s.seed, 7 + slot) * SHIRTS.length)], SKIN[Math.floor(hash(s.seed, 3) * SKIN.length)]); this.stats.zittend++; } }
+    let n = 0; this.stats = { zittend: 0, personeel: 0, obers: 0 }; this.figs = [];
+    const keep = (i, x, y, z, yaw, seated, shirt, skin, seed, role) => { this.figs[i] = { x, y, z, yaw, seated, shirt, skin, seed, role }; this.put(i, x, y, z, yaw, seated, shirt, skin); };
+    for (const s of this.S.seats) { if (n >= MAX - 40) break; if (hash(s.seed, slot) < this.occupancy(s.shop, h)) { keep(n++, s.x, s.y, s.z, s.yaw, true, SHIRTS[Math.floor(hash(s.seed, 7 + slot) * SHIRTS.length)], SKIN[Math.floor(hash(s.seed, 3) * SKIN.length)], s.seed, 'klant'); this.stats.zittend++; } }
     const open = h >= 6.5 && h < 23;
-    if (open) for (const s of this.S.staff) { if (n >= MAX - 8) break; this.put(n++, s.x, s.y, s.z, s.yaw, false, 0x1c1c1e, SKIN[Math.floor(hash(s.seed, 5) * SKIN.length)]); this.stats.personeel++; }
+    if (open) for (const s of this.S.staff) { if (n >= MAX - 8) break; keep(n++, s.x, s.y, s.z, s.yaw, false, 0x1c1c1e, SKIN[Math.floor(hash(s.seed, 5) * SKIN.length)], s.seed + 500, 'personeel'); this.stats.personeel++; }
     this.fixed = n; this.waiterN = open ? this.S.waiters.length : 0; this.stats.obers = this.waiterN;
     this.setCount(n + this.waiterN);
   }
-  setCount(n) { for (const m of [this.body, this.legs, this.head]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+  setCount(n) { this.arms.count = n * 2; this.arms.instanceMatrix.needsUpdate = true; if (this.arms.instanceColor) this.arms.instanceColor.needsUpdate = true; for (const m of [this.body, this.legs, this.head]) { m.count = n; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
   update(dt) {
     const vis = this.near(); this.group.visible = vis; if (!vis) return;
     this.t += dt;
     if (this.t >= this.next) { this.next = this.t + 30; this.layout(); }
-    // obers: heen en weer langs het terras, korte stops bij de tafels
+    // 17.0: houdingen (om het andere beeld, alleen in de buurt): klanten eten (rechterarm naar de mond, linkerarm op
+    // tafel) en kijken af en toe rond; personeel wiegt licht, gebaart en kijkt rond
+    this.animT += dt; if (this.animT >= 0.05) { this.animT = 0;
+      const t = this.t, p = this.g.player.pos;
+      for (let i = 0; i < this.fixed; i++) {
+        const F = this.figs[i]; if (!F || Math.abs(F.x - p.x) > 70 || Math.abs(F.z - p.z) > 70) continue;
+        const sd = F.seed * 1.37, lookOn = Math.sin(t * 0.21 + sd * 3) > 0.55, look = lookOn ? 0.65 * Math.sin(t * 0.9 + sd) : 0;
+        if (F.role === 'klant') {
+          const bite = Math.max(0, Math.sin(t * 0.7 + sd)), armR = -1.1 - 1.0 * bite ** 3; // vork naar de mond
+          if (bite > 0.97) this.anim.eten++; if (lookOn) this.anim.rondkijken++;
+          this.put(i, F.x, F.y, F.z, F.yaw, true, F.shirt, F.skin, { armL: -1.05, armR, look, nod: bite > 0.9 ? 0.25 : 0 });
+        } else {
+          const g = Math.sin(t * 1.3 + sd); if (lookOn) this.anim.rondkijken++;
+          this.put(i, F.x, F.y, F.z, F.yaw, false, F.shirt, F.skin, { armL: -0.15 + 0.1 * g, armR: g > 0.6 ? -1.3 : -0.2, look, bob: 0.01 * Math.sin(t * 2 + sd) });
+        }
+      }
+      this.arms.instanceMatrix.needsUpdate = true; this.head.instanceMatrix.needsUpdate = true; this.body.instanceMatrix.needsUpdate = true;
+    }
+    // obers: heen en weer langs het terras (armen zwaaien mee), korte stops bij de tafels
     for (let i = 0; i < this.waiterN; i++) {
       const W = this.S.waiters[i], ph = (this.t * 0.12 + W.seed * 0.37) % 2, k = ph < 1 ? ph : 2 - ph, s = Math.min(1, Math.max(0, (k - 0.1) / 0.8));
-      const z = W.z0 + (W.z1 - W.z0) * s; this.put(this.fixed + i, W.x, W.y, z, ph < 1 ? Math.PI : 0, false, 0xf2f2f2, SKIN[W.seed % SKIN.length]);
+      const moving = s > 0 && s < 1, sw = moving ? Math.sin(this.t * 7 + W.seed) * 0.45 : 0;
+      const z = W.z0 + (W.z1 - W.z0) * s; this.put(this.fixed + i, W.x, W.y, z, ph < 1 ? Math.PI : 0, false, 0xf2f2f2, SKIN[W.seed % SKIN.length], { armL: sw, armR: moving ? -1.5 : -0.2, bob: moving ? 0.03 * Math.abs(Math.sin(this.t * 7 + W.seed)) : 0 }); // rechterhand draagt een dienblad
     }
     if (this.waiterN) this.setCount(this.fixed + this.waiterN);
   }

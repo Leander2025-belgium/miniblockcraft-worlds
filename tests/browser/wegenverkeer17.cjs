@@ -17,12 +17,14 @@ const SHOTS = process.env.SHOTS;
   await p.reload();
   const open = async () => { await p.evaluate(() => document.getElementById('btn-flat').click()); await p.waitForFunction(() => { const g = window.blokGame && window.blokGame(); return g && g.running && g.meta && g.meta.id === 'bouwwereld' && g.readyHere() && g.builtRoads; }, null, { timeout: 240000 }); };
   await open();
-  const job = () => p.waitForFunction(() => !window.blokGame().builder.job, null, { timeout: 120000 });
+  const job = () => p.waitForFunction(() => !window.blokGame().builder.job, null, { timeout: 480000 }); // lang spoor: enkele minuten in SwiftShader
   const G = await p.evaluate(() => window.blokGame().meta.ground), X = 2000, Z = 2000;
   const tool = async (a, b2, k) => { await p.evaluate(([a, b2, k]) => { const g = window.blokGame(), Bd = g.builder; Bd.toggle(true); Bd.a = a; Bd.b = b2; Bd.world(k); }, [a, b2, k]); await job(); };
   await p.evaluate(([X, Z, G]) => { const g = window.blokGame(); g.player.fly = true; g.player.pos.set(X + 50, G + 30, Z + 70); }, [X, Z, G]);
   await tool([X, G, Z], [X + 100, G, Z], 'road');
   await tool([X + 50, G, Z - 50], [X + 50, G, Z + 50], 'road');
+  // 17.0: spoor van 640 m (wereldbouwer) ten zuiden van de wegen: treinen moeten erover rijden
+  await tool([X - 200, G, Z + 80], [X + 440, G, Z + 80], 'rail');
   // middenstreep op het gras (fout)
   await p.evaluate(async ([X, Z, G]) => { const g = window.blokGame(), BL = (await import('./js/blocks.js')).B; g.builder.begin(); for (let z = Z + 20; z < Z + 40; z++) g.builder.set(X + 90, G, z, BL.LINE_WHITE); g.builder.end?.(); }, [X, Z, G]);
   const toasts = [];
@@ -32,6 +34,7 @@ const SHOTS = process.env.SHOTS;
   const R = {};
   for (let i = 0; i < 120; i++) { await p.waitForTimeout(1000); R.wegen = await p.evaluate(() => { const g = window.blokGame(), tr = g.traffic, roads = tr.net ? [...tr.net.edges.values()].filter(e => e.net === 'road') : []; const cars = tr.agents.filter(a => !a.dead && a.kind === 'car'); return { ...g.builtRoads.stats, stroken: roads.filter(e => !e.conn).length, bochten: roads.filter(e => e.conn).length, autos: cars.length, opWeg: cars.filter(a => a.route && a.route[0] && a.route[0].e.net === 'road').length }; }); if (R.wegen.autos > 0 && R.wegen.stroken >= 8) break; }
   R.melding = toasts.find(t => /Weg niet in gebruik/.test(t)) || null;
+  for (let i = 0; i < 90; i++) { R.spoor = await p.evaluate(() => { const g = window.blokGame(), tr = g.traffic; return { sporen: g.builtRoads.stats.sporen, spoorNet: Math.round(tr.net.len.rail), treinen: tr.agents.filter(a => !a.dead && a.kind === 'train').length }; }); if (R.spoor.treinen > 0) break; await p.waitForTimeout(1000); }
   // een auto rijdt echt: na een paar seconden een andere plek, nog op een zelfgebouwde strook
   R.rijdt = await p.evaluate(async () => { const tr = window.blokGame().traffic, a = tr.agents.find(q => !q.dead && q.kind === 'car'); if (!a) return null; const q0 = tr.behind(a, 0, {}); await new Promise(r => setTimeout(r, 4000)); const q1 = tr.behind(a, 0, {}); return { verplaatst: +Math.hypot(q1.x - q0.x, q1.z - q0.z).toFixed(1), dood: !!a.dead }; });
   // remlichten en richtingaanwijzers (17.0): auto's die naar het kruispunt rijden en afslaan, knipperen; wie vertraagt of stilstaat, remt
@@ -44,7 +47,7 @@ const SHOTS = process.env.SHOTS;
   for (let i = 0; i < 120; i++) { await p.waitForTimeout(1000); R.naHerladen = await p.evaluate(() => { const g = window.blokGame(), tr = g.traffic; return { ...g.builtRoads.stats, autos: tr.agents.filter(a => !a.dead && a.kind === 'car').length }; }); if (R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0) break; }
   console.log('wegenverkeer17:', JSON.stringify(R));
   console.log('fouten:', errs.length ? errs.join(' | ') : 'geen');
-  const ok = R.wegen.stroken >= 8 && R.wegen.bochten >= 4 && R.wegen.autos > 0 && R.wegen.fouten >= 1 && R.melding && R.rijdt && R.rijdt.verplaatst > 2 && R.lichten.rem > 0 && (R.lichten.links + R.lichten.rechts) > 0 && R.lichten.max > 0 && R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0 && !errs.length;
+  const ok = R.wegen.stroken >= 8 && R.wegen.bochten >= 4 && R.wegen.autos > 0 && R.wegen.fouten >= 1 && R.melding && R.rijdt && R.rijdt.verplaatst > 2 && R.lichten.rem > 0 && (R.lichten.links + R.lichten.rechts) > 0 && R.lichten.max > 0 && R.spoor.sporen >= 1 && R.spoor.treinen > 0 && R.naHerladen.rijstroken >= 8 && R.naHerladen.autos > 0 && !errs.length;
   await b.close();
   console.log(ok ? 'wegenverkeer17 geslaagd' : 'WEGENVERKEER17 MISLUKT'); if (!ok) process.exit(1);
 })();

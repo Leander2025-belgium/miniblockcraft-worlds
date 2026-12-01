@@ -71,6 +71,42 @@ export function builtRoadPaths(get, size, y0, y1) {
 }
 
 // alle tegels van de wereld: zelfgebouwde wegen bijwerken (alleen tegels die veranderd zijn)
+// ---------- TERRANOVA 17.0: zelfgebouwd spoor (zoals het gereedschap 'spoor' van de wereldbouwer het legt) ----------
+// Een spoor is ballast met twee spoorstaven (metaal) erop, 1 m links en rechts van de as; de as is ballast zonder staaf.
+// Rechte stukken langs x of z (minstens 10 m), hellingen tot 1 blok per stap. Vrijprofiel: boven het spoor 5 m vrij en
+// 2 m opzij; anders een melding en geen treinen. Stukken die in elkaars verlengde liggen (ook over een tegelgrens)
+// koppelt het verkeersnet vanzelf; kruisende sporen worden niet gekoppeld (kruising zonder wissel).
+export function builtRailPaths(get, size, y0, y1) {
+  const axis = new Map(), key = (x, z) => x + ',' + z, paths = [], errors = [], segs = [];
+  // van onder naar boven: wat er boven het spoor staat, verbergt het spoor niet (dat is juist een fout in het vrijprofiel)
+  for (let z = 1; z < size - 1; z++) for (let x = 1; x < size - 1; x++) for (let y = y0; y <= y1; y++) {
+    if (get(x, y, z) !== B.BALLAST || get(x, y + 1, z) === B.METAL) continue;
+    const alongX = get(x, y + 1, z - 1) === B.METAL && get(x, y + 1, z + 1) === B.METAL, alongZ = get(x - 1, y + 1, z) === B.METAL && get(x + 1, y + 1, z) === B.METAL;
+    if (alongX || alongZ) axis.set(key(x, z), { y, ax: alongX ? 'x' : 'z' });
+  }
+  for (const along of ['x', 'z']) {
+    const step = along === 'x' ? [1, 0] : [0, 1], done = new Set();
+    const nextOf = (x, z, y, dir) => { for (let g = 1; g <= 2; g++) { const q = axis.get(key(x + step[0] * g * dir, z + step[1] * g * dir)); if (q && q.ax === along && Math.abs(q.y - y) <= 1) return [x + step[0] * g * dir, z + step[1] * g * dir, q.y]; } return null; };
+    for (const [k, q] of axis) {
+      if (q.ax !== along || done.has(k)) continue; const [x, z] = k.split(',').map(Number);
+      if (nextOf(x, z, q.y, -1)) continue;
+      const cells = [[x, z, q.y]]; let c = cells[0];
+      for (let n; (n = nextOf(c[0], c[1], c[2], 1)); ) { cells.push(n); c = n; }
+      for (const r of cells) done.add(key(r[0], r[1]));
+      if (cells.length >= 10) segs.push({ along, cells });
+    }
+  }
+  for (const S of segs) {
+    const ax = S.along === 'x'; let blocked = null;
+    for (const [cx, cz, cy] of S.cells) { for (let s = -2; s <= 2 && !blocked; s++) for (let y = cy + 2; y <= cy + 5; y++) { const qx = ax ? cx : cx + s, qz = ax ? cz + s : cz; const b = qx >= 0 && qz >= 0 && qx < size && qz < size ? get(qx, y, qz) : 0; if (b && b !== B.LAMP && b !== B.POST) { blocked = [cx, cz, y - cy]; break; } } if (blocked) break; }
+    if (blocked) { errors.push({ x: blocked[0] + 0.5, z: blocked[1] + 0.5, why: `vrijprofiel: een blok ${blocked[2]} m boven het spoor (5 m vrij nodig, 2 m opzij)` }); continue; }
+    const P = S.cells.filter((_, i) => i % 4 === 0 || i === S.cells.length - 1), pts = [];
+    P.forEach((q, i) => { const e = i === 0 ? -0.5 : i === P.length - 1 ? 0.5 : 0; pts.push(ax ? q[0] + 0.5 + e : q[0] + 0.5, ax ? q[1] + 0.5 : q[1] + 0.5 + e, q[2]); });
+    paths.push({ type: 'train', built: true, pts });
+  }
+  return { paths, errors, segments: segs.length };
+}
+
 export class BuiltRoads {
   constructor(game, { y0, y1 }) { this.g = game; this.y0 = y0; this.y1 = y1; this.dirty = new Set(); this.t = 0; this.stats = { stukken: 0, rijstroken: 0, fouten: 0 }; this.lastErr = ''; this.byTile = new Map(); }
   mark(x, z) { const T = this.g.tiled && this.g.tiled.spec.tile || 128; for (const [dx, dz] of [[0, 0], [-3, 0], [3, 0], [0, -3], [0, 3]]) this.dirty.add(Math.floor((x + dx) / T) + ',' + Math.floor((z + dz) / T)); this.t = 0; } // ook de buurtegel als je aan de rand bouwt
@@ -80,14 +116,16 @@ export class BuiltRoads {
     const errs = [];
     for (const k of this.dirty) {
       const t = this.tileOf(k); if (!t || !t.w || !t.w.vox) continue;
-      const w = t.w, r = builtRoadPaths((x, y, z) => w.get(x, y, z), w.size, this.y0, this.y1);
-      t.paths = [...(t.paths || []).filter(p => !p.built), ...r.paths];
+      const w = t.w, gw = (x, y, z) => w.get(x, y, z), r = builtRoadPaths(gw, w.size, this.y0, this.y1), rr = builtRailPaths(gw, w.size, this.y0, this.y1);
+      r.rail = rr; r.errors = [...r.errors, ...rr.errors];
+      t.paths = [...(t.paths || []).filter(p => !p.built), ...r.paths, ...rr.paths];
       this.byTile.set(k, r); for (const e of r.errors) errs.push({ ...e, x: e.x + t.ox, z: e.z + t.oz });
     }
     this.dirty.clear(); this.t = 0;
-    let s = 0, l = 0, f = 0; for (const r of this.byTile.values()) { s += r.segments; l += r.paths.length; f += r.errors.length; } this.stats = { stukken: s, rijstroken: l, fouten: f };
+    let s = 0, l = 0, f = 0, sp = 0; for (const r of this.byTile.values()) { s += r.segments; l += r.paths.length; f += r.errors.length; sp += r.rail ? r.rail.paths.length : 0; } this.stats = { stukken: s, rijstroken: l, fouten: f, sporen: sp };
     this.g.trafficDirty = true;
-    const msg = errs.length ? `🛣 Weg niet in gebruik bij x ${Math.round(errs[0].x)}, z ${Math.round(errs[0].z)}: ${errs[0].why}` : l ? `🛣 ${l / 2} zelfgebouwde weg${l > 2 ? 'en' : ''} in gebruik door het verkeer` : '';
+    const e0 = errs[0], kind = e0 && /vrijprofiel/.test(e0.why) ? '🚆 Spoor' : '🛣 Weg';
+    const msg = e0 ? `${kind} niet in gebruik bij x ${Math.round(e0.x)}, z ${Math.round(e0.z)}: ${e0.why}` : l || sp ? `${l ? `🛣 ${l / 2} zelfgebouwde weg${l > 2 ? 'en' : ''}` : ''}${l && sp ? ' en ' : ''}${sp ? `🚆 ${sp} spoorstuk${sp > 1 ? 'ken' : ''}` : ''} in gebruik door het verkeer` : '';
     if (msg && msg !== this.lastErr) { this.lastErr = msg; this.g.toast?.(msg, 4500); }
   }
 }
