@@ -259,6 +259,20 @@ geslaagd — belgie, carriere16, de 12 Greenisland-tests, kaart-laptop, materiee
 reizigers, remise, stoomrook, terugvliegen, trein-doorlopen, trein-instappen-telefoon, treinmodellen, treinsim,
 wereldbouwer en wissels (opslaan-herladen en savegame staan hierboven). Een duurtest is niet gedaan.
 
+### Regressie ronde 2 (2026-11-30, versie 2026-11-30a)
+
+| Test | Uitslag |
+|---|---|
+| `tests/run-all.mjs` | eerste keer gefaald: 3 zwevende perronlampen naast een nieuwe informatiezuil. Opgelost (de zuil reikt nu tot de lamp) en opnieuw gedraaid: geslaagd |
+| nieuw: `hyperloop17`, `geluid17`, `wegenverkeer17` | geslaagd |
+| `terranova162`, `centraal`, `reizigers-auto`, `bewoners`, `planner16`, `ovkaart`, `torenbezoekers` | geslaagd |
+| `compat16`, `crashherstel`, `opslaan-herladen`, `savegame` | geslaagd |
+| `samenspelen`, `carriere16`, `wereldbouwer`, `wildernis`, `treinmodellen`, `graphics`, `geluid16` | geslaagd |
+
+Niet opnieuw gedraaid in ronde 2: de lange test `megatower`, `megarevolutie`, `wijken` en de 12 Greenisland-tests.
+Voor `megatower` is `tools/check-megatower.mjs` gedraaid, zonder browser; die slaagt. De voertuig-LOD, de lichtdozen en
+de opstapcode raken ook Greenisland. Die tests slaagden in ronde 1, maar zijn na ronde 2 nog niet opnieuw gedraaid.
+
 ## 7. Metingen
 
 **Machine:** headless Chromium met SwiftShader (rekent zonder grafische kaart), venster 960 × 540, profiel Normaal
