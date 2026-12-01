@@ -1038,6 +1038,8 @@ export class Traffic {
     this.boxN = 0;
     if (!this.carLights) { const L = new THREE.InstancedMesh(new THREE.BoxGeometry(0.22, 0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), 400); L.count = 0; L.frustumCulled = false; this.group.add(L); this.carLights = L; }
     this.carLights.count = 0;
+    if (!this.suitcases) { const S = new THREE.InstancedMesh(new THREE.BoxGeometry(0.38, 0.55, 0.22), new THREE.MeshBasicMaterial({ color: 0xffffff }), 200); S.count = 0; S.frustumCulled = false; this.group.add(S); this.suitcases = S; }
+    this.suitN = 0;
     // koplampbundels op het wegdek ('s nachts, TERRANOVA 15): één doorzichtig vlak per voertuig, additief, één tekenopdracht
     if (!this.beams) {
       const g = new THREE.PlaneGeometry(3.4, 10); g.rotateX(-Math.PI / 2); g.translate(0, 0, 5.2);
@@ -1052,9 +1054,10 @@ export class Traffic {
     for (const n of npcs) {
       if (pn >= this.PMAX - 40) break;
       if (Math.hypot(n.x - player.x, n.z - player.z) > 160) continue;
-      const sc = n.size, hip = n.y + 0.92 * sc, yaw = n.yaw, br = Math.sin(this.clock * 1.3 + n.x) * 0.04;
-      const put = (m, i, ox, oy, rot, color) => {
-        this.e.set(rot, yaw, 0); this.q.setFromEuler(this.e);
+      const sc = n.size, hip = n.y + 0.92 * sc + Math.sin(this.clock * 1.6 + n.z) * 0.008, yaw = n.yaw, br = Math.sin(this.clock * 1.3 + n.x) * 0.04;
+      const look = Math.sin(this.clock * 0.25 + n.x * 0.7) > 0.7 ? 0.6 * Math.sin(this.clock * 0.8 + n.z) : 0; // 17.0: wachtenden kijken af en toe rond
+      const put = (m, i, ox, oy, rot, color, yawOff = 0) => {
+        this.e.set(rot, yaw + yawOff, 0); this.q.setFromEuler(this.e);
         this.v.set(n.x + Math.cos(yaw) * ox, oy, n.z - Math.sin(yaw) * ox); this.s.setScalar(sc);
         m.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
         if (color != null && m.instanceColor) m.setColorAt(i, this.c.setHex(color));
@@ -1063,7 +1066,7 @@ export class Traffic {
       put(P.shoe, pn * 2, 0.11 * sc, hip, 0); put(P.shoe, pn * 2 + 1, -0.11 * sc, hip, 0);
       put(P.torso, pn, 0, hip, 0, n.shirt);
       put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, br + (n.wave ? -2.6 : 0), n.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, -br, n.shirt);
-      put(P.head, pn, 0, hip + 0.63 * sc, 0, n.skin); put(P.hair, pn, 0, hip + 0.63 * sc, 0, n.hair);
+      put(P.head, pn, 0, hip + 0.63 * sc, 0, n.skin, look); put(P.hair, pn, 0, hip + 0.63 * sc, 0, n.hair, look);
       pn++;
     }
     for (const a of this.agents) {
@@ -1077,9 +1080,12 @@ export class Traffic {
         const x = A.x - fz * a.side, z = A.z + fx * a.side, yaw = Math.atan2(fx, fz), sc = a.size;
         a.phase += (a.v || 0) * (this.dt || 0.016) * 2.6;
         const sw = Math.sin(a.phase * 2) * 0.55 * Math.min(1, (a.v || 0) / 1.2);
-        const hip = A.y + 0.92 * sc;
-        const put = (m, i, ox, oy, rot, color) => {
-          this.e.set(rot, yaw, 0); this.q.setFromEuler(this.e);
+        // 17.0: op en neer bij elke stap, af en toe omkijken, een deel trekt een rolkoffer (reizigers)
+        const hip = A.y + 0.92 * sc + Math.abs(Math.sin(a.phase * 2)) * 0.035 * Math.min(1, (a.v || 0) / 1.2);
+        if (a.koffer === undefined) a.koffer = (a.size * 1000 % 1) < 0.22;
+        const look = Math.sin(this.clock * 0.35 + a.phase * 0.1 + a.size * 40) > 0.8 ? 0.55 * Math.sin(this.clock * 1.1 + a.size * 9) : 0;
+        const put = (m, i, ox, oy, rot, color, yawOff = 0) => {
+          this.e.set(rot, yaw + yawOff, 0); this.q.setFromEuler(this.e);
           this.v.set(x + Math.cos(yaw) * ox, oy, z - Math.sin(yaw) * ox); this.s.setScalar(sc);
           m.setMatrixAt(i, this.m4.compose(this.v, this.q, this.s));
           if (color != null && m.instanceColor) m.setColorAt(i, this.c.setHex(color));
@@ -1087,8 +1093,13 @@ export class Traffic {
         put(P.leg, pn * 2, 0.11 * sc, hip, sw, a.pants); put(P.leg, pn * 2 + 1, -0.11 * sc, hip, -sw, a.pants);
         put(P.shoe, pn * 2, 0.11 * sc, hip, sw); put(P.shoe, pn * 2 + 1, -0.11 * sc, hip, -sw);
         put(P.torso, pn, 0, hip, 0, a.shirt);
-        put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, -sw * 0.8, a.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, sw * 0.8, a.shirt);
-        put(P.head, pn, 0, hip + 0.63 * sc, 0, a.skin); put(P.hair, pn, 0, hip + 0.63 * sc, 0, a.hair);
+        put(P.arm, pn * 2, 0.29 * sc, hip + 0.58 * sc, -sw * 0.8, a.shirt); put(P.arm, pn * 2 + 1, -0.29 * sc, hip + 0.58 * sc, a.koffer ? 0.55 : sw * 0.8, a.shirt);
+        put(P.head, pn, 0, hip + 0.63 * sc, 0, a.skin, look); put(P.hair, pn, 0, hip + 0.63 * sc, 0, a.hair, look);
+        if (a.koffer && this.suitcases && this.suitN < 200) { // rolkoffer schuin achter de rechterhand
+          const j = this.suitN++; this.e.set(0.35, yaw, 0); this.q.setFromEuler(this.e);
+          this.v.set(x - Math.cos(yaw) * 0.32 * sc - fx * 0.45, A.y + 0.32, z + Math.sin(yaw) * 0.32 * sc - fz * 0.45); this.s.setScalar(sc);
+          this.suitcases.setMatrixAt(j, this.m4.compose(this.v, this.q, this.s)); this.suitcases.setColorAt(j, this.c.setHex([0x1d2b3a, 0x7a1f2b, 0x2f3b2c, 0x444a52][Math.floor(a.size * 37) % 4]));
+        }
         pn++;
         continue;
       }
@@ -1228,6 +1239,7 @@ export class Traffic {
       if (D && D.n < D.max) { const j = D.n++; for (const m of Object.values(D.set)) m.setMatrixAt(j, this.m4); }
     }
     if (this.warnMesh) this.warnMesh.instanceMatrix.needsUpdate = true;
+    if (this.suitcases) { this.suitcases.count = this.suitN; this.suitcases.instanceMatrix.needsUpdate = true; if (this.suitcases.instanceColor) this.suitcases.instanceColor.needsUpdate = true; }
     if (this.carLights) { this.carLights.instanceMatrix.needsUpdate = true; if (this.carLights.instanceColor) this.carLights.instanceColor.needsUpdate = true; }
     if (this.boxMesh) { this.boxMesh.count = this.boxN; this.boxMesh.instanceMatrix.needsUpdate = true; if (this.boxMesh.instanceColor) this.boxMesh.instanceColor.needsUpdate = true; }
     if (this.signs) for (let i = this.signUsed; i < this.signs.length; i++) this.signs[i].visible = false;

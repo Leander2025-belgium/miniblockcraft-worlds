@@ -78,11 +78,15 @@ function district(x, z) {
 }
 export function zoneName(x, z) {
   const tx = Math.floor(x / T), tz = Math.floor(z / T), l = landmark(tx, tz);
+  if (l && l.id === 'river') { const lx = ((x % T) + T) % T; if ((lx >= 14 && lx < 20) || (lx >= 108 && lx < 114)) return 'Rivierpromenade'; } // 17.0
   if (l) { const n = { tower: 'The Megatower', river: 'Rivier en kades', park: 'Centraal Park', park2: 'Stadspark', stadium: 'Megatower Stadion', airport: 'Luchthaven', uni: 'Universiteitscampus', industry: 'Industriegebied', hospital: 'Ziekenhuis Sint-Elisabeth', busstation: 'Busstation Centraal', mall: 'Winkelcentrum' }[l.id]; if (n) return n; if (l.name) return l.name; } // onbekend oriëntatiepunt (bv. torenplein): naam van de wijk
   if (inGC(x, z)) return GC_NAME;
   if (isGalleria(tx, tz)) return 'Megatower Galleria';
   if (isBoulevard(tx, tz)) return 'Grand Boulevard';
-  { const q = QUARTER(tx, tz); if (q === 'culture') return 'Culturele wijk (Museumkwartier)'; if (q === 'nightlife') return 'Uitgaanswijk'; }
+  { const q = QUARTER(tx, tz); if (q === 'culture') return 'Culturele wijk (Museumkwartier)'; if (q === 'nightlife') return 'Uitgaanswijk';
+    // TERRANOVA 17.0: herkenbare stadsdelen
+    if (q === 'warehouse') return 'Havenkwartier (pakhuizen aan de kade)'; if (q === 'historic') return 'Oude stad'; if (q === 'shops') return 'Winkelkwartier'; if (q === 'villa') return 'Villawijk'; }
+  if (tx >= GC.tx0 - 1 && tx <= GC.tx1 + 1 && tz >= GC.tz0 - 1 && tz <= GC.tz1 + 1) return 'Stationsdistrict';
   return { core: 'Centrum', cbd: 'Zakendistrict', urban: 'Stadswijk', resid: 'Woonwijk', suburb: 'Buitenwijk' }[district(x, z)];
 }
 export function groundAt() { return G; }
@@ -181,6 +185,11 @@ function riverColumn(x, z, lx, lz, ox, oz, col) {
     soil(col); col[G - 1] = B.COBBLE;
     if (onEW) return avenueColumn(x, z, null, oz, col);
     if ((lx === 19 || lx === 108)) { col[G] = B.METAL; return G; }
+    // TERRANOVA 17.0: rivierpromenade — natuursteenstrook, banken met uitzicht op het water, lantaarns, terrassen
+    if (lx === 15 || lx === 112) col[G - 1] = B.GRANITE;
+    if ((lx === 18 || lx === 109) && z % 12 === 0) { col[G] = B.BENCH; return G; }
+    if ((lx === 18 || lx === 109) && z % 24 === 18) { col[G] = B.POST; col[G + 1] = B.POST; col[G + 2] = B.POST; col[G + 3] = B.LAMP; return G + 3; }
+    if ((lx === 14 || lx === 113) && z % 48 >= 20 && z % 48 <= 28) { const t = z % 48 - 20; col[G] = t % 4 === 2 ? B.TABLE : t % 4 === 0 ? 0 : B.CHAIR; if (t === 4) { col[G + 1] = B.POST; col[G + 2] = B.AWNING_RED; return G + 2; } return col[G] ? G : G - 1; }
     if ((lx === 16 || lx === 111) && (z % 12) === 6) kind = 3;
     return G - 1;
   }
