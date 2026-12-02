@@ -1204,6 +1204,14 @@ export const MEGA_HALL = { x0: GC_HALL.x0, x1: GC_HALL.x1, z0: RAIL_Z + GC_HALL.
 
 // ---------- tegel maken ----------
 const PAD = 3;
+// TERRANOVA 18.0: één kolom van de generator opvragen (voor de realistische laag, js/realism/plaza.js): bovenkant,
+// soort beplanting (kind) en een kopie van de blokken; verandert niets aan de wereld
+export function columnInfo(x, z) {
+  const col = new Uint8Array(1200);
+  kind = 0;
+  const top = fillColumn(x, z, col);
+  return { top, kind, col };
+}
 export function generateTile(tx, tz) {
   const X0 = tx * T, Z0 = tz * T;
   const tower = tx === TOWER_TX && tz === TOWER_TZ;
