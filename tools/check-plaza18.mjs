@@ -102,6 +102,14 @@ for (let sp = 0; sp < SPECIES.length; sp++) {
   }
   ok(wrong === 0, `afgeschuind blok: ${wrong} driehoeken naar binnen`); R.blokDriehoeken = gb.tris; }
 
+// draairichting: elke driehoek wijst met zijn voorkant naar dezelfde kant als zijn normaal (anders binnenstebuiten)
+{ const wind = (gb) => { let bad = 0; for (let i = 0; i < gb.idx.length; i += 3) { const k = [gb.idx[i], gb.idx[i + 1], gb.idx[i + 2]], P = k.map((j) => gb.p.slice(j * 3, j * 3 + 3)), n = gb.n.slice(k[0] * 3, k[0] * 3 + 3);
+    const e1 = P[1].map((v, q) => v - P[0][q]), e2 = P[2].map((v, q) => v - P[0][q]), c = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    if (c[0] * n[0] + c[1] * n[1] + c[2] * n[2] < -1e-9) bad++; } return bad; };
+  const L = new GB(); L.lathe(0, 0, 0, [[1, 0], [1, 2], [0.4, 2.2], [0.001, 2.2]], 12, [0, 0], [1, 1, 1]); ok(!wind(L), 'draaiprofiel binnenstebuiten');
+  const F = new GB(); F.lathe(0, 0, 0, [[5, 0], [0.001, 0]], 12, [0, 0], [1, 1, 1]); ok(!wind(F), 'vlak draaiprofiel (water, bodem) naar beneden gericht');
+  const Tb = new GB(); Tb.tube([[0, 0, 0], [0, 1, 0], [0.3, 2, 0.1]], [0.2, 0.15, 0.1], 8, [0, 0], [1, 1, 1], true); ok(!wind(Tb), 'buis binnenstebuiten');
+  const W = makeTree(0, 17).wood; ok(!wind(W), 'boomstam binnenstebuiten'); }
 console.log(JSON.stringify(R, null, 1));
 if (fails.length) { console.log('FOUTEN:\n- ' + fails.slice(0, 30).join('\n- ')); process.exit(1); }
 console.log('alles goed');

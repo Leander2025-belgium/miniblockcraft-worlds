@@ -59,7 +59,7 @@ export class GB {
     }
     for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < seg; k++) {
       const k2 = full ? (k + 1) % seg : k + 1;
-      this.quad(rows[i][k], rows[i][k2], rows[i + 1][k2], rows[i + 1][k]);
+      this.quad(rows[i][k], rows[i + 1][k], rows[i + 1][k2], rows[i][k2]); // tegen de klok in, gezien vanaf de normaal
     }
   }
   // buis langs een pad (punten [x, y, z] met straal r per punt), ronde doorsnede; uv: x rond, y langs
@@ -80,8 +80,8 @@ export class GB {
       }
       rows.push(row);
     }
-    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < seg; k++) this.quad(rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1]);
-    if (cap) { const e = path[path.length - 1], last = rows[rows.length - 1], ci = this.v(e[0], e[1], e[2], 0, 1, 0, 0.5, 1, mat, col); for (let k = 0; k < seg; k++) this.tri(last[k], last[k + 1], ci); }
+    for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < seg; k++) this.quad(rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+    if (cap) { const e = path[path.length - 1], last = rows[rows.length - 1], ci = this.v(e[0], e[1], e[2], 0, 1, 0, 0.5, 1, mat, col); for (let k = 0; k < seg; k++) this.tri(last[k], ci, last[k + 1]); }
   }
   // rechthoekige kaart (bladeren): midden m, twee assen u en w (halve maten), gebogen normaal nb
   card(m, u, w, nb, mat, col) {

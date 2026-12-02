@@ -160,7 +160,7 @@ void main() {
     float fd = length(wxz - fountain.xz);
     vec2 cxz = vec2(5184.0, 5184.0);
     float cheb = max(abs(wxz.x - cxz.x), abs(wxz.y - cxz.y));
-    vec2 q; vec2 id; float jw = 0.035;
+    vec2 q; vec2 id; float jw = 0.022;
     if (fd < fountain.w + 12.0) {
       // rond de fontein: concentrische ringen van kasseien (polair)
       float ang = atan(wxz.y - fountain.z, wxz.x - fountain.x);
@@ -197,9 +197,9 @@ void main() {
     alb *= mix(1.0, 0.72 + 0.5 * step(0.9, sp) + 0.18 * sp, detail * 0.6);
     alb *= 0.94 + 0.12 * fbm(wxz * 0.35);
     rough = mix(rough, rough * 0.6, step(0.97, sp) * detail);
-    float j = joint(q, jw);
+    float j = joint(q, jw) * mix(0.35, 1.0, detail); // veraf vervagen de voegen (anders een raster van lijnen)
     // voegen: donker, ruw, licht verzonken (de normaal kantelt naar de voeg toe)
-    alb = mix(alb, vec3(0.20, 0.20, 0.20), j * 0.85);
+    alb = mix(alb, alb * 0.45, j * 0.8);
     rough = mix(rough, 0.95, j);
     cavity = 1.0 - j * 0.35;
     if (fx > 0.5) {

@@ -72,3 +72,22 @@ export function makeTree(sp, seed) {
   }
   return { wood, leaves, proxy };
 }
+
+// verre versie (± 10 % van de driehoeken): eenvoudige stam en een handvol grote bladkaarten in dezelfde kruinvorm
+export function makeTreeLow(sp, seed) {
+  const S = SPECIES[sp], R = rng(seed + sp * 101 + 7);
+  const wood = new GB(), leaves = new GB();
+  const H = S.trunk;
+  wood.tube([[0, 0, 0], [0, H * 0.6, 0], [0, H + 1.2, 0]], [0.22, 0.17, 0.1], 5, [M.BARK, 0.95], S.bark);
+  const [rx, ry] = S.crown, cy = H + ry * 0.85;
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2 + R(), u = (R() - 0.4) * 0.9, rr = Math.sqrt(1 - u * u) * 0.55;
+    const p = [Math.cos(a) * rx * rr, cy + u * ry * 0.6, Math.sin(a) * rx * rr];
+    const s = Math.max(rx, ry) * 0.62, dl = Math.hypot(p[0], (p[1] - cy) * 0.8, p[2]) || 1;
+    const n0 = [p[0] / dl * 0.8, (p[1] - cy) * 0.8 / dl * 0.8 + 0.45, p[2] / dl * 0.8], nl = Math.hypot(...n0), nb = n0.map((v) => v / nl);
+    const ca = Math.cos(a), sa = Math.sin(a), tint = 0.85 + R() * 0.25, col = S.leaf.map((v) => v * tint);
+    leaves.card(p, [-sa * s, 0, ca * s], [0, s, 0], nb, [M.LEAVES, 0.7], col);
+    leaves.card(p, [ca * s, 0, sa * s], [-sa * s * 0.8, s * 0.3, ca * s * 0.8], nb, [M.LEAVES, 0.7], col); // tweede kaart bijna liggend
+  }
+  return { wood, leaves };
+}

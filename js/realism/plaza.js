@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { GB } from './geom.js';
 import { M, MAX_LAMPS, makeRealMaterial, leafTexture } from './pbr.js';
-import { makeTree, SPECIES } from './trees.js';
+import { makeTree, makeTreeLow, SPECIES } from './trees.js';
 import { buildPlaza, hiddenCells, S, G, CX, CZ, X0, Z0, N, FOUNTAIN } from './plaza-data.js';
 
 const C = (r, g, b) => [r, g, b];
@@ -187,24 +187,41 @@ export class RealPlaza {
     const j = this.add(jets, this.matJet, false, 'stralen'); if (j) j.renderOrder = 2;
   }
 
-  // ---- bomen: per soort één stam-, blad- en schaduwmodel, geïnstantieerd ----
+  // ---- bomen: per soort een detailmodel (dichtbij, met schaduwvorm) en een licht model (veraf), geïnstantieerd;
+  // update() verdeelt de bomen elke halve seconde over beide volgens de afstand tot de camera ----
   buildTrees() {
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), pos = new THREE.Vector3(), sc = new THREE.Vector3();
-    this.treeMeshes = [];
+    this.treeSets = [];
     for (let sp = 0; sp < SPECIES.length; sp++) {
       const list = this.P.trees.filter((t) => t.v === sp);
       if (!list.length) continue;
-      const T = makeTree(sp, 17 + sp);
+      const T = makeTree(sp, 17 + sp), L = makeTreeLow(sp, 17 + sp);
       const mk = (gb, mat, layers) => {
-        const geo = gb.build(), im = new THREE.InstancedMesh(geo, mat, list.length);
-        list.forEach((t, i) => { q.setFromAxisAngle(up, t.rot); pos.set(t.x, G, t.z); sc.setScalar(t.s); m4.compose(pos, q, sc); im.setMatrixAt(i, m4); });
-        im.instanceMatrix.needsUpdate = true; im.frustumCulled = false;
+        const im = new THREE.InstancedMesh(gb.build(), mat, list.length);
+        im.count = 0; im.frustumCulled = false;
         if (layers === 'both') im.layers.enable(1); else if (layers === 'shadow') im.layers.set(1);
-        this.group.add(im); this.stats.tris += gb.tris * list.length;
+        this.group.add(im); im.userData.tris = gb.tris;
         return im;
       };
-      this.treeMeshes.push(mk(T.wood, this.mat, 'both'), mk(T.leaves, this.matLeaf, 'none'), mk(T.proxy, this.mat, 'shadow'));
+      this.treeSets.push({ list, near: [mk(T.wood, this.mat, 'both'), mk(T.leaves, this.matLeaf, 'none'), mk(T.proxy, this.mat, 'shadow')], far: [mk(L.wood, this.mat, 'none'), mk(L.leaves, this.matLeaf, 'none')] });
+      this.stats.tris += (T.wood.tris + T.leaves.tris) * list.length; // bovengrens (alles dichtbij)
     }
+    this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.sc = new THREE.Vector3(); this.up = new THREE.Vector3(0, 1, 0);
+    this.treeT = 0;
+  }
+  sortTrees(cx, cz) {
+    const NEAR2 = 160 * 160;
+    let near = 0, far = 0;
+    for (const S of this.treeSets) {
+      let a = 0, b = 0;
+      for (const t of S.list) {
+        this.q.setFromAxisAngle(this.up, t.rot); this.v.set(t.x, G, t.z); this.sc.setScalar(t.s); this.m4.compose(this.v, this.q, this.sc);
+        if ((t.x - cx) ** 2 + (t.z - cz) ** 2 < NEAR2) { for (const m of S.near) m.setMatrixAt(a, this.m4); a++; } else { for (const m of S.far) m.setMatrixAt(b, this.m4); b++; }
+      }
+      for (const m of S.near) { m.count = a; m.instanceMatrix.needsUpdate = true; }
+      for (const m of S.far) { m.count = b; m.instanceMatrix.needsUpdate = true; }
+      near += a; far += b;
+    }
+    this.treeLod = { near, far };
   }
 
   // voxels die deze laag vervangt (voor game.js: alleen tijdens het meshen op 0)
@@ -217,6 +234,8 @@ export class RealPlaza {
     // buiten zicht (ver weg of diep ondergronds): niet tekenen
     this.group.visible = d < 260 + (this.g.settings.lod || 600) && !(this.g.isUnderground && cam.y < G - 6);
     if (!this.group.visible) return;
+    this.treeT -= dt;
+    if (this.treeT <= 0 || !this.treeLod) { this.treeT = 0.5; this.sortTrees(cam.x, cam.z); }
     // de dichtstbijzijnde lantaarns naar de shader (elke 0,4 s)
     this.lampT -= dt;
     if (this.lampT > 0) return;
