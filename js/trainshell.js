@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Parts } from './vehicles.js';
 import { BLOCKS } from './blocks.js';
+import { txShell, MID_DIST } from './train-tx17.js';
 
 const GLASS = 0x1f2a36, PILLAR = 0x2a2e33, DARK = 0x222428, BOGIE = 0x2b2d31, STEEL = 0x9aa1a9, ROOF = 0xb9bec4, HEAD = 0xfff4d6, TAIL = 0xd0181c, AMBER = 0xffb22a;
 const hexOf = (id) => { const c = BLOCKS[id] ? BLOCKS[id].color : [200, 200, 200]; return (c[0] << 16) | (c[1] << 8) | c[2]; };
@@ -15,9 +16,9 @@ const hexOf = (id) => { const c = BLOCKS[id] ? BLOCKS[id].color : [200, 200, 200
 //   axCab/axMid   Airport Express: lange gestroomlijnde neus, doorlopende ramenband, bagageruimte
 //   regCab/regMid regionale motorwagen: hoekige kop met zwart masker, deuren op een derde van de bak
 //   locoD         diesellocomotief voor goederentreinen: kap met looppaden, cabine aan één kant, uitlaten
-export const CAR_BASE = { ddCab: 'emuCab', ddMid: 'emuMid', sbCab: 'emuCab', sbMid: 'emuMid', mCab: 'emuCab', mMid: 'emuMid', axCab: 'emuCab', axMid: 'emuMid', regCab: 'emuCab', regMid: 'emuMid', locoD: 'loco' };
-const CAB = new Set(['loco', 'emuCab', 'iceHead', 'rack', 'rackLoco', 'tram', 'bus', 'ddCab', 'sbCab', 'mCab', 'axCab', 'regCab', 'locoD']);
-const ELECTRIC = new Set(['loco', 'emuCab', 'iceHead', 'tram', 'rackLoco', 'ddCab', 'sbCab', 'axCab', 'regCab']);
+export const CAR_BASE = { ddCab: 'emuCab', ddMid: 'emuMid', sbCab: 'emuCab', sbMid: 'emuMid', mCab: 'emuCab', mMid: 'emuMid', axCab: 'emuCab', axMid: 'emuMid', regCab: 'emuCab', regMid: 'emuMid', locoD: 'loco', txCab: 'emuCab', txMid: 'emuMid' };
+const CAB = new Set(['loco', 'emuCab', 'iceHead', 'rack', 'rackLoco', 'tram', 'bus', 'ddCab', 'sbCab', 'mCab', 'axCab', 'regCab', 'locoD', 'txCab']);
+const ELECTRIC = new Set(['loco', 'emuCab', 'iceHead', 'tram', 'rackLoco', 'ddCab', 'sbCab', 'axCab', 'regCab', 'txCab']);
 
 // geometrie per rijtuigsoort (gedeeld door alle treinen): { body: {paint,trim,light}, door: geometry }
 const cache = new Map();
@@ -27,6 +28,8 @@ export function shellParts(d, liv, style = '') {
   if (s) return s;
   const [c1b, c2b] = liv, c1 = hexOf(c1b), c2 = hexOf(c2b);
   const P = new Parts(), L = d.L, type = d.type, hz = L / 2;
+  // TERRANOVA 17.0: het referentiemodel (js/train-tx17.js) heeft een eigen, gebogen buitenkant
+  if (type === 'txCab' || type === 'txMid') { s = txShell(d, c1, c2, key, lodParts); cache.set(key, s); return s; }
   const cab = CAB.has(type), freight = type === 'box' || type === 'tank' || type === 'flat';
   // onderstel, draaistellen met wielen, koppelingen
   P.box('trim', 2.9, 0.5, L - 1.6, 0, 0.7, 0, DARK);
@@ -223,7 +226,7 @@ export class TrainShells {
     if (label && CAB.has(d.type) && typeof document !== 'undefined') {
       if (!this.signMats) this.signMats = new Map();
       let m = this.signMats.get(label); if (!m) { m = new THREE.MeshBasicMaterial({ map: this.sign(label) }); this.signMats.set(label, m); }
-      const pl = new THREE.Mesh(signGeo, m); pl.position.set(0, 4.85, d.L / 2 - 0.965); g.add(pl);
+      const pl = new THREE.Mesh(signGeo, m); if (sp.signAt) { pl.position.set(...sp.signAt); pl.rotation.x = sp.signTilt || 0; } else pl.position.set(0, 4.85, d.L / 2 - 0.965); g.add(pl);
     }
     this.group.add(g);
     // stroomafnemer (beweegt) en het eenvoudige model voor op afstand
@@ -231,13 +234,19 @@ export class TrainShells {
     if (sp.panto) { panto = new THREE.Group(); for (const k of ['paint', 'trim']) if (sp.panto[k]) panto.add(new THREE.Mesh(sp.panto[k], this.mat)); panto.position.set(...sp.pantoAt); g.add(panto); }
     const lod = new THREE.Group(); for (const k of ['paint', 'trim']) if (sp.lod[k]) lod.add(new THREE.Mesh(sp.lod[k], this.mat)); if (sp.lod.win) lod.add(new THREE.Mesh(sp.lod.win, this.matWin));
     lod.visible = false; g.add(lod);
-    const full = g.children.filter(c => c !== lod);
-    return { g, doors, bogies, open: 0, panto, up: 1, lod, full, far: false };
+    // middenniveau (alleen het referentiemodel): bak met weinig hoeken, zonder interieur en kleine onderdelen
+    let mid = null;
+    if (sp.mid) { mid = new THREE.Group(); for (const k of ['paint', 'trim']) if (sp.mid[k]) mid.add(new THREE.Mesh(sp.mid[k], this.mat)); if (sp.mid.win) mid.add(new THREE.Mesh(sp.mid.win, this.matWin)); mid.visible = false; g.add(mid); }
+    const full = g.children.filter(c => c !== lod && c !== mid);
+    return { g, doors, bogies, open: 0, panto, up: 1, lod, mid, full, far: false, level: 0 };
   }
   // stroomafnemer omhoog (1) of neer (0), rustig bewegend
   setPanto(s, want, dt) { if (!s.panto) return; s.up += Math.max(-dt * 0.4, Math.min(dt * 0.4, want - s.up)); s.panto.scale.y = 0.18 + 0.82 * s.up; }
   // ver weg: het eenvoudige model
-  setFar(s, far) { if (s.far === far) return; s.far = far; s.lod.visible = far; for (const c of s.full) c.visible = !far; }
+  setFar(s, far) { this.setLevel(s, far ? 2 : 0); }
+  // detailniveau: 0 volledig, 1 midden (als het model dat heeft), 2 eenvoudige doos
+  setLevel(s, lv) { if (lv === 1 && !s.mid) lv = 0; if (s.level === lv) return; s.level = lv; s.far = lv === 2; s.lod.visible = lv === 2; if (s.mid) s.mid.visible = lv === 1; for (const c of s.full) c.visible = lv === 0; }
+  setDist(s, d) { this.setLevel(s, d > LOD_DIST ? 2 : d > MID_DIST ? 1 : 0); }
   setDoors(s, f) { if (Math.abs(s.open - f) < 1e-3) return; s.open = f; for (const h of s.doors) h.position.z = h.userData.z + h.userData.half * f * 0.8; }
   update(day) { const l = 0.25 + 0.75 * day; this.mat.color.setScalar(l); const n = Math.max(0, Math.min(1, (0.55 - day) / 0.35)); this.matWin.color.setRGB(0.13 + 0.85 * n, 0.16 + 0.78 * n, 0.21 + 0.6 * n); }
   dispose() { this.group.traverse(o => { if (o.geometry && !o.geometry.userData.shared) { /* gedeelde geometrie blijft in de cache */ } }); this.group.removeFromParent(); }

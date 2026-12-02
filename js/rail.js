@@ -71,21 +71,21 @@ const GAP = 0.6; // tussen twee rijtuigen
 const LIVERY = {
   AE: [B.PAINT_RED, B.PAINT_WHITE], RB: [B.PAINT_WHITE, B.PAINT_RED], EN: [B.PAINT_BLUE, B.PAINT_WHITE], IC: [B.PAINT_BLUE, B.PAINT_WHITE],
   S1: [B.PAINT_WHITE, B.PAINT_BLUE], ICE: [B.PAINT_WHITE, B.PAINT_RED], PE: [B.PAINT_ORANGE, B.PAINT_WHITE], ZB: [B.PAINT_RED, B.PAINT_WHITE],
-  ME: [B.PAINT_GREEN, B.PAINT_WHITE], G: [B.BRICK_DARK, B.PAINT_BLACK], HIST: [B.PAINT_GREEN, B.PAINT_WHITE],
+  ME: [B.PAINT_GREEN, B.PAINT_WHITE], TX: [B.PAINT_WHITE, B.PAINT_ORANGE], G: [B.BRICK_DARK, B.PAINT_BLACK], HIST: [B.PAINT_GREEN, B.PAINT_WHITE],
 };
 // massa (t), tractiekracht (kN) en vermogen (kW) per rijtuigsoort; aangedreven rijtuigen tellen mee voor de kleefkracht
 const CAR_PHYS = { loco: [86, 240, 6400], emuCab: [56, 70, 1600], emuMid: [48, 55, 1200], iceHead: [72, 150, 4000], ice: [52, 30, 800],
   coach1: [46, 0, 0], coach2: [44, 0, 0], dining: [52, 0, 0], sleeper: [54, 0, 0], panorama: [42, 0, 0], rack: [32, 45, 900], rackLoco: [44, 70, 1400],
   tram: [36, 45, 500], bus: [16, 0, 0], box: [58, 0, 0], tank: [72, 0, 0], flat: [40, 0, 0],
-  ddCab: [58, 70, 1500], ddMid: [50, 60, 1200], sbCab: [44, 60, 1300], sbMid: [38, 50, 1100], mCab: [32, 55, 1000], mMid: [30, 50, 900], axCab: [54, 70, 1700], axMid: [46, 55, 1200], regCab: [52, 60, 1400], regMid: [46, 50, 1100], locoD: [90, 260, 2400] };
+  ddCab: [58, 70, 1500], ddMid: [50, 60, 1200], sbCab: [44, 60, 1300], sbMid: [38, 50, 1100], mCab: [32, 55, 1000], mMid: [30, 50, 900], axCab: [54, 70, 1700], axMid: [46, 55, 1200], regCab: [52, 60, 1400], regMid: [46, 50, 1100], locoD: [90, 260, 2400], txCab: [60, 95, 2600], txMid: [50, 65, 1800] };
 export function trainPhysics(tr) {
   let M = 0, Md = 0, F = 0, P = 0, len = 0;
   for (const c of tr.cars) { const [m, f, p] = CAR_PHYS[c.d.type] || [45, 0, 0]; M += m; if (f) { Md += m; F += f; P += p; } len += c.d.L + GAP; }
-  return { M, Md: Md || M * 0.3, F: F || 150, P: P || 1500, len: Math.round(len - GAP), aero: tr.cars.some(c => c.d.type === 'iceHead') ? 0.7 : 1 };
+  return { M, Md: Md || M * 0.3, F: F || 150, P: P || 1500, len: Math.round(len - GAP), aero: tr.cars.some(c => c.d.type === 'txCab') ? 0.62 : tr.cars.some(c => c.d.type === 'iceHead') ? 0.7 : 1 };
 }
 // kleefkracht wiel–rail: droog 0,30; regen 0,20; onweer 0,17; sneeuw 0,12
 export function adhesion(w) { return w === 'snow' ? 0.12 : w === 'storm' ? 0.17 : w === 'rain' ? 0.2 : w === 'mist' ? 0.25 : 0.3; } // mist: vochtige spoorstaven
-const CAR_LEN = { ddCab: 26, ddMid: 26, sbCab: 22, sbMid: 22, mCab: 18, mMid: 18, axCab: 26, axMid: 26, regCab: 26, regMid: 26, locoD: 20, loco: 19, coach1: 26, coach2: 26, dining: 26, sleeper: 26, panorama: 24, emuCab: 26, emuMid: 26, iceHead: 26, ice: 26, rack: 16, rackLoco: 12, tram: 15, bus: 12, box: 15, tank: 14, flat: 15 };
+const CAR_LEN = { txCab: 26, txMid: 26, ddCab: 26, ddMid: 26, sbCab: 22, sbMid: 22, mCab: 18, mMid: 18, axCab: 26, axMid: 26, regCab: 26, regMid: 26, locoD: 20, loco: 19, coach1: 26, coach2: 26, dining: 26, sleeper: 26, panorama: 24, emuCab: 26, emuMid: 26, iceHead: 26, ice: 26, rack: 16, rackLoco: 12, tram: 15, bus: 12, box: 15, tank: 14, flat: 15 };
 function design(vtype, liv) {
   // materieel per categorie (js/trainshell.js CAR_BASE): eigen lengte en deuren, de indeling van het basistype
   const type = CAR_BASE[vtype] || vtype;
@@ -118,7 +118,7 @@ function design(vtype, liv) {
   // kopwanden met een doorgang naar het volgende rijtuig
   for (const z of [0, L - 1]) { for (let x = 0; x < W; x++) for (let y = 2; y <= 4; y++) set(x, y, z, c1); set(1, 2, z, 0); set(2, 2, z, 0); set(1, 3, z, 0); set(2, 3, z, 0); }
   // deuren (geel, dicht tijdens de rit; in- en uitstappen met J)
-  const DOORS = { sbCab: [2, 10, L - 5], sbMid: [2, 10, L - 3], mCab: [2, 8, L - 5], mMid: [2, 8, L - 3], regCab: [6, L - 9], regMid: [6, L - 7] };
+  const DOORS = { sbCab: [2, 10, L - 5], sbMid: [2, 10, L - 3], mCab: [2, 8, L - 5], mMid: [2, 8, L - 3], regCab: [6, L - 9], regMid: [6, L - 7], txCab: [2, L - 9], txMid: [2, L - 3] };
   for (const z of DOORS[vtype] || [2, L - 3]) { for (const x of [0, W - 1]) { set(x, 2, z, B.PAINT_YELLOW); set(x, 3, z, B.GLASS_GREEN); } doors.push(z); }
   const cabFront = type === 'loco' || type === 'emuCab' || type === 'iceHead' || type === 'rack' || type === 'rackLoco' || type === 'tram' || type === 'bus';
   if (cabFront) {
@@ -640,7 +640,7 @@ export class AlpRail {
     }
     for (const c of tr.cars) if (c.shell) {
       this.shells.setPanto(c.shell, pantoWant, dt);
-      this.shells.setFar(c.shell, !aboard && Math.hypot(c.shell.g.position.x - pp.x, c.shell.g.position.z - pp.z) > LOD_DIST);
+      this.shells.setDist(c.shell, aboard ? 0 : Math.hypot(c.shell.g.position.x - pp.x, c.shell.g.position.z - pp.z));
     }
     for (const c of tr.cars) {
       c.grp.visible = aboard || !c.shell;
@@ -1383,7 +1383,7 @@ export class AlpRail {
   }
   resetTrains() { for (const tr of this.trains.values()) { if (this.g.aboard && this.g.aboard.train === tr) continue; this.dropTrain(tr); } for (const [id, tr] of [...this.trains]) if (!(this.g.aboard && this.g.aboard.train === tr)) this.trains.delete(id); }
   ovPanel(tab, now, esc) {
-    const CAR_NAMES = { ddCab: 'dubbeldeks-stuurrijtuig', ddMid: 'dubbeldeksrijtuig', sbCab: 'S-Bahn-stuurrijtuig', sbMid: 'S-Bahn-tussenrijtuig', mCab: 'metro-kopwagen', mMid: 'metro-tussenwagen', axCab: 'Airport Express-kop', axMid: 'Airport Express-rijtuig', regCab: 'regionale motorwagen', regMid: 'regionaal tussenrijtuig', locoD: 'diesellocomotief', iceHead: 'ICE-kopwagen', ice: 'ICE-rijtuig', dining: 'restauratierijtuig', emuCab: 'stuurrijtuig', emuMid: 'tussenrijtuig', loco: 'locomotief', coach1: 'rijtuig 1e klas', coach2: 'rijtuig 2e klas', sleeper: 'slaaprijtuig', panorama: 'panoramarijtuig', rack: 'tandradmotorwagen', rackLoco: 'tandradlocomotief', tram: 'tramdeel', bus: 'bus', box: 'gesloten wagen', tank: 'ketelwagen', flat: 'platte wagen' };
+    const CAR_NAMES = { txCab: 'Terranova Express-kopwagen', txMid: 'Terranova Express-rijtuig', ddCab: 'dubbeldeks-stuurrijtuig', ddMid: 'dubbeldeksrijtuig', sbCab: 'S-Bahn-stuurrijtuig', sbMid: 'S-Bahn-tussenrijtuig', mCab: 'metro-kopwagen', mMid: 'metro-tussenwagen', axCab: 'Airport Express-kop', axMid: 'Airport Express-rijtuig', regCab: 'regionale motorwagen', regMid: 'regionaal tussenrijtuig', locoD: 'diesellocomotief', iceHead: 'ICE-kopwagen', ice: 'ICE-rijtuig', dining: 'restauratierijtuig', emuCab: 'stuurrijtuig', emuMid: 'tussenrijtuig', loco: 'locomotief', coach1: 'rijtuig 1e klas', coach2: 'rijtuig 2e klas', sleeper: 'slaaprijtuig', panorama: 'panoramarijtuig', rack: 'tandradmotorwagen', rackLoco: 'tandradlocomotief', tram: 'tramdeel', bus: 'bus', box: 'gesloten wagen', tank: 'ketelwagen', flat: 'platte wagen' };
     const kindOf = (sv) => sv.bus ? 'bus' : sv.tram ? 'tram' : sv.metro ? 'metro' : 'trein';
     const kinds = [...new Set(NET.SERVICES.map(kindOf))], kind = kinds.includes(this.ovKind) ? this.ovKind : kinds[0];
     const filt = kinds.length > 1 ? `<div class="row" style="gap:4px;margin:0 0 6px">${kinds.map(k => `<button class="btn${k === kind ? ' primary' : ''}" data-kind="${k}">${{ trein: '🚆 Trein', metro: 'Ⓜ Metro', tram: '🚋 Tram', bus: '🚌 Bus' }[k]}</button>`).join('')}</div>` : '';
