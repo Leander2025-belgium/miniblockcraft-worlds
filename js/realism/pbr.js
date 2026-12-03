@@ -95,7 +95,7 @@ float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
-float fbm(vec2 p) { float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s; }
+float fbm(vec2 p) { return 0.62 * vnoise(p) + 0.38 * vnoise(p * 2.03 + 17.1); } // 2 octaven (goedkoop genoeg voor elke pixel)
 // dezelfde schaduw als de wereld (js/game.js)
 float shadowAt(vec3 wp, vec3 n) {
   if (shadowOn < 0.5) return 1.0;
@@ -336,7 +336,8 @@ void main() {
   } else {
     vec3 Fe = F0 + (max(vec3(1.0 - rough), F0) - F0) * pow(1.0 - NdV, 5.0);
     float envAmt = metal > 0.5 ? 0.35 + 0.65 * (1.0 - rough) : (1.0 - rough) * 0.8;
-    vec3 env = envRefl(reflect(-V, n), rough, daylight, L);
+    // ruwe, niet-metalen oppervlakken weerspiegelen nauwelijks: dan alleen een egale hemelkleur (scheelt per pixel veel rekenwerk)
+    vec3 env = (rough > 0.62 && metal < 0.5) ? mix(fogColor, skyTop, 0.45) * daylight * 0.9 : envRefl(reflect(-V, n), rough, daylight, L);
     col = mix(col * (1.0 - metal * 0.45), env * mix(vec3(1.0), alb * 1.5 + 0.08, metal), Fe * envAmt * cavity);
     col += sunColor * ggxSpec(n, V, L, max(rough, 0.06), F0) * day * sh * (1.0 - trans * 0.8);
   }

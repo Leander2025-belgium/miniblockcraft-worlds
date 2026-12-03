@@ -83,7 +83,7 @@ export class RealPlaza {
       // daarom het rooster als object-ruimte via uv: we zetten uv op (-1..1) en laten de shader die lezen
       for (let i = 0; i < 4; i++) { deco.uv[(s + i) * 2] = [-1, 1, 1, -1][i]; deco.uv[(s + i) * 2 + 1] = [-1, -1, 1, 1][i]; }
     }
-    this.add(gb, this.mat, false, 'bestrating');
+    const pave = this.add(gb, this.mat, false, 'bestrating'); if (pave) pave.renderOrder = -1; // eerst tekenen: de verborgen ondergrond eronder valt dan weg door de dieptetest
     this.add(deco, this.matDecal, false, 'markering');
   }
 

@@ -996,7 +996,7 @@ export class Game {
     } finally { if (saved) { const V = src.w.vox; for (let i = 0; i < hid.length; i++) V[hid[i]] = saved[i]; } }
     const entry = { o: this.toMesh(out.opaque, this.matOpaque, src), t: this.toMesh(out.trans, this.matTrans, src), src,
       wx: src.ox + (kind === 'shell' ? (I.x0 + I.x1) / 2 : cx * CS + 8), wz: src.oz + (kind === 'shell' ? (I.z0 + I.z1) / 2 : cz * CS + 8), kind, sec: sct,
-      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0) };
+      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0), rh: !!this.realHide };
     if (lo) { entry.uo = this.toMesh(lo.opaque, this.matOpaque, src); entry.ut = this.toMesh(lo.trans, this.matTrans, src); if (entry.ut) entry.ut.renderOrder = 1; }
     if (entry.t) entry.t.renderOrder = 1;
     if (kind === 'full') { const F = I.full.get(sct); if (!F) { for (const m of [entry.o, entry.t, entry.uo, entry.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); } return; } if (!old) F.built++; }
@@ -1061,6 +1061,7 @@ export class Game {
     let n = 0;
     for (const e of this.chunks.values()) {
       if (e.kind || !e.src || e.src.dead) continue;
+      if (e.rh === !!this.realHide) continue; // al met de juiste stand van het masker gebouwd: niet nog eens
       if (e.wx < x0 - 8 || e.wx > x1 + 8 || e.wz < z0 - 8 || e.wz > z1 + 8) continue;
       this.queue.push([e.src, Math.floor((e.wx - e.src.ox) / CS), Math.floor((e.wz - e.src.oz) / CS)]); n++;
     }
