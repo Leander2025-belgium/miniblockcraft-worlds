@@ -209,7 +209,7 @@ export class RealPlaza {
     this.treeT = 0;
   }
   sortTrees(cx, cz) {
-    const NEAR2 = 160 * 160;
+    const NEAR2 = 100 * 100; // detailbomen tot 100 m, daarna het lichte model
     let near = 0, far = 0;
     for (const S of this.treeSets) {
       let a = 0, b = 0;
