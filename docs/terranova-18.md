@@ -68,11 +68,54 @@ Botsing: lantaarnpalen, extra stammen, banken en de doorlopende plantenbakken zi
 Zelfde camera, uur en profiel; *vóór* = commit `cc6c8af` (17.0, `main`), *na* = deze branch.
 Gemaakt in headless Chromium met **SwiftShader (softwarerendering, geen GPU)**.
 
-RESULTATEN_HIER
+| Scène | Vóór (17.0) | Na (18.0) |
+|---|---|---|
+| p18-plein | ![](terranova-18/voor/p18-plein.png) | ![](terranova-18/na/p18-plein.png) |
+| p18-laan | ![](terranova-18/voor/p18-laan.png) | ![](terranova-18/na/p18-laan.png) |
+| p18-fontein | ![](terranova-18/voor/p18-fontein.png) | ![](terranova-18/na/p18-fontein.png) |
+| p18-bank | ![](terranova-18/voor/p18-bank.png) | ![](terranova-18/na/p18-bank.png) |
+| p18-lucht | ![](terranova-18/voor/p18-lucht.png) | ![](terranova-18/na/p18-lucht.png) |
+| p18-nacht | ![](terranova-18/voor/p18-nacht.png) | ![](terranova-18/na/p18-nacht.png) |
+
+Let op: in de *na*-reeks was de omgeving bij het nemen van de foto nog niet overal klaar met laden (zie §6); verre
+voxelgebouwen kunnen daardoor grover of onvolledig zijn. Het plein zelf is volledig.
 
 ## 6. Prestaties — eerlijk
 
-RESULTATEN_PERF
+Alle cijfers komen uit **SwiftShader (CPU-rendering, geen GPU)**. Ze zeggen niets over een echte grafische kaart of
+telefoon, alleen iets over de verhouding vóór/na op deze machine. **Een meting op echte hardware is niet gebeurd.**
+
+**A/B in één sessie** (zelfde camera `p18-bank`, alles geladen, profiel normaal + schaduwen, laag uit → aan via de
+instelling) — de eerlijkste vergelijking:
+
+| | laag uit | laag aan |
+|---|---|---|
+| mediaan frametijd | 2.293 ms | 3.416 ms (± 1,5×) |
+| driehoeken | 2,28 M | 2,78 M |
+| tekenopdrachten | 1.587 | 1.614 |
+| JS-geheugen | 320 MB | 324 MB |
+
+Daarna zijn de bomen verder verlicht (detailmodel tot 100 m i.p.v. 160 m), de shader goedkoper gemaakt en wordt de
+bestrating eerst getekend; die laatste wijzigingen zijn **niet** opnieuw in een A/B gemeten.
+
+**Aparte runs vóór (commit `cc6c8af`) en na** (`tests/browser/bench.cjs`, `PLAZA=1`):
+
+| Scène | mediaan ms vóór → na | driehoeken (k) | tekenopdr. | geheugen MB | omgeving klaar |
+|---|---|---|---|---|---|
+| p18-plein | 1193.2 → 2316.3 | 1496 → 936 | 1057 → 600 | 279 → 403 | nee → nee |
+| p18-laan | 1439.4 → 5975.5 | 1551 → 1327 | 1163 → 848 | 291 → 462 | ja → nee |
+| p18-fontein | 1559.6 → 176.8 | 1912 → 1038 | 1367 → 749 | 378 → 618 | ja → nee |
+| p18-bank | 1568.8 → 4454.3 | 1592 → 2269 | 1215 → 1501 | 342 → 604 | ja → nee |
+| p18-lucht | 2527.9 → 4329.7 | 3188 → 2762 | 2222 → 1859 | 412 → 640 | ja → nee |
+| p18-nacht | 942.8 → 4060.3 | 1273 → 1350 | 992 → 1005 | 395 → 646 | ja → nee |
+
+De aparte runs zijn ongunstiger dan de A/B: het spel meshed maximaal ± 12 ms per beeld, dus bij tragere beelden in
+SwiftShader laadt ook de omgeving trager, en binnen de 5 minuten van de meting raakte de *na*-run niet klaar (meer
+chunks en voertuigen in beeld, meer geheugen). Op een echte GPU zijn beelden veel korter en speelt dat veel minder,
+maar dat is **niet gemeten**. Conclusie: de realistische laag kost merkbaar rekenwerk; verdere optimalisatie (minder
+bomen dichtbij, eenvoudiger bladeren, instelbare dichtheid) hoort bij stap 8.
+
+Opbouw van de laag bij het laden: ± 0,2–0,3 s (plein-indeling, geometrie, bomen).
 
 ## 7. Nog niet gedaan (stap 4–9)
 
