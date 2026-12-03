@@ -7,6 +7,7 @@ import { buildingAt, interiorBlock, metroStationAt, MEGA_HALL, METRO_Z } from '.
 import { centraalBoard, departures } from './megaplan.js';
 import { gcPlace, inGC, HYPER, RAIL_Z as GC_RZ, M2_X, PLATFORMS, HALL as GC_HALL, ENTR as GC_ENTR, PX0 as GC_PX0, PX1 as GC_PX1, WX0 as GC_WX0, EX1 as GC_EX1, DECK as GC_DECK } from './grandcentral.js';
 import { Hyperloop } from './hyperloop.js';
+import { RealPlaza } from './realism/plaza.js';
 import { Diners } from './diners.js';
 import { periodOfHour, PERIOD_LABEL, DWELL, HEADWAY } from './service.js';
 import { LIFTS, floorY, floorAt, floorLabel, roomAt, CX, CZ, zoneOf, ZONE_NAMES, inTowerBox, F_MIN } from './megatower.js';
@@ -65,12 +66,24 @@ export class MegaView {
       [H.x0, H.floor, R + H.o0, H.x1 + 1, H.floor + 42, R + H.o1 + 1], [GC_PX0, GC_DECK, R - 91, GC_PX1 + 1, Gr + 44, R + 92],
       [GC_ENTR.x0, Gr - 1, GC_ENTR.z0, GC_ENTR.x1 + 1, Gr + 31, GC_ENTR.z1 + 1], [GC_WX0, Gr - 1, R - 91, GC_EX1 + 1, GC_DECK, R + 92],
       [HYPER.A.x0 - 1, HYPER.y, R + HYPER.A.o - 8, HYPER.A.x1 + 2, HYPER.y + 7, R + HYPER.A.o + 9], [HYPER.B.x0 - 1, HYPER.y, R + HYPER.B.o - 8, HYPER.B.x1 + 2, HYPER.y + 7, R + HYPER.B.o + 9]]; }
+    // TERRANOVA 18.0: hybride renderer — Megatower Plaza als realistisch referentiegebied (js/realism/); uit te zetten
+    // in de instellingen ('Realistische laag'). Daarna de chunks van het plein opnieuw meshen zonder de vervangen voxels.
+    this.setRealism(g.settings.realism !== false);
     try { this.diners = new Diners(g); } catch (e) { console.error(e); this.diners = null; } // 17.0: personeel en klanten in de horeca van Grand Central // hyperloop Grand Central ↔ Luchthaven (TERRANOVA 16.1)
   }
-  dispose() { this.hyper?.dispose(); this.diners?.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent(); this.panel?.remove(); this.rideHud?.remove(); }
+  dispose() { this.plaza?.dispose(); this.plaza = null; this.g.realHide = null; this.hyper?.dispose(); this.diners?.dispose(); this.group.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.group.removeFromParent(); this.panel?.remove(); this.rideHud?.remove(); }
 
   // ---------- botsingen: gesloten liftdeuren en de vloer van de cabine ----------
+  setRealism(on) {
+    const g = this.g;
+    if (on && !this.plaza) {
+      try { this.plaza = new RealPlaza(g); g.realHide = (src, x0, z0, x1, z1) => this.plaza.hidden(src, x0, z0, x1, z1); }
+      catch (e) { console.error(e); this.plaza = null; g.realHide = null; }
+    } else if (!on && this.plaza) { this.plaza.dispose(); this.plaza = null; g.realHide = null; }
+    g.remeshRegion?.(4992, 4992, 5376, 5376);
+  }
   solid(x, y, z) {
+    if (this.plaza && this.plaza.solid(x, y, z)) return true;
     const ci = x - CX, cj = z - CZ;
     if (ci < -48 || ci >= 48 || cj < -48 || cj >= 48) return false;
     const k = doorKey(ci, cj);
@@ -122,6 +135,7 @@ export class MegaView {
   update(dt) {
     const g = this.g, p = g.player.pos;
     if (this.hyper) this.hyper.update(dt);
+    if (this.plaza) this.plaza.update(dt);
     if (this.diners) this.diners.update(dt);
     this.updateNav();
     const near = inTowerBox(p.x, p.z) || Math.hypot(p.x - CX, p.z - CZ) < 120;

@@ -983,13 +983,20 @@ export class Game {
     if (old) for (const m of [old.o, old.t, old.uo, old.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
     let out, lo = null;
     const ug = kind ? null : this.underSplit(src, cx, cz);
+    // TERRANOVA 18.0 (hybride renderer): voxels die de realistische laag vervangt (bv. bestrating van Megatower Plaza)
+    // tijdens het meshen even op 0 zetten en daarna terugzetten: alleen de weergave verandert, nooit de wereldgegevens
+    const hid = !kind && this.realHide ? this.realHide(src, cx * CS, cz * CS, Math.min(src.w.size, cx * CS + CS), Math.min(src.w.size, cz * CS + CS)) : null;
+    let saved = null;
+    if (hid && hid.length) { const V = src.w.vox; saved = new Uint8Array(hid.length); for (let i = 0; i < hid.length; i++) { saved[i] = V[hid[i]]; V[hid[i]] = 0; } }
+    try {
     if (kind === 'shell') out = meshChunk(src.w, 0, 0, { x0: I.x0, z0: I.z0, sx: I.x1 - I.x0, sz: I.z1 - I.z0, ylo: sct * SEC, yhi: (sct + 1) * SEC, fill: I.fillL });
     else if (kind === 'full') out = meshChunk(src.w, cx, cz, { ylo: sct * SEC, yhi: (sct + 1) * SEC, indoor: I.indoorL });
     else if (ug && ug.split) { lo = meshChunk(src.w, cx, cz, { yhi: ug.gl + 1 }); out = meshChunk(src.w, cx, cz, { ylo: ug.gl + 1 }); } // ondergronds deel apart
     else out = meshChunk(src.w, cx, cz);
+    } finally { if (saved) { const V = src.w.vox; for (let i = 0; i < hid.length; i++) V[hid[i]] = saved[i]; } }
     const entry = { o: this.toMesh(out.opaque, this.matOpaque, src), t: this.toMesh(out.trans, this.matTrans, src), src,
       wx: src.ox + (kind === 'shell' ? (I.x0 + I.x1) / 2 : cx * CS + 8), wz: src.oz + (kind === 'shell' ? (I.z0 + I.z1) / 2 : cz * CS + 8), kind, sec: sct,
-      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0) };
+      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0), rh: !!this.realHide };
     if (lo) { entry.uo = this.toMesh(lo.opaque, this.matOpaque, src); entry.ut = this.toMesh(lo.trans, this.matTrans, src); if (entry.ut) entry.ut.renderOrder = 1; }
     if (entry.t) entry.t.renderOrder = 1;
     if (kind === 'full') { const F = I.full.get(sct); if (!F) { for (const m of [entry.o, entry.t, entry.uo, entry.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); } return; } if (!old) F.built++; }
@@ -1047,6 +1054,20 @@ export class Game {
     return m;
   }
 
+  // TERRANOVA 18.0: alle gewone chunks in een gebied (wereldcoördinaten) opnieuw meshen, bv. als de realistische laag
+  // aan- of uitgaat (dan verdwijnen of verschijnen de voxels die hij vervangt)
+  remeshRegion(x0, z0, x1, z1) {
+    if (!this.chunks) return 0;
+    let n = 0;
+    for (const e of this.chunks.values()) {
+      if (e.kind || !e.src || e.src.dead) continue;
+      if (e.rh === !!this.realHide) continue; // al met de juiste stand van het masker gebouwd: niet nog eens
+      if (e.wx < x0 - 8 || e.wx > x1 + 8 || e.wz < z0 - 8 || e.wz > z1 + 8) continue;
+      this.queue.push([e.src, Math.floor((e.wx - e.src.ox) / CS), Math.floor((e.wz - e.src.oz) / CS)]); n++;
+    }
+    if (n) this.sortQueue?.();
+    return n;
+  }
   remeshAround(gx, gz, gy) {
     const src = this.world.sourceAt(gx, gz);
     if (!src) return;
@@ -2219,10 +2240,10 @@ export class Game {
     }
     const fpsEl = document.getElementById('set-fps');
     if (fpsEl) { fpsEl.checked = !!this.settings.fps; if (!fpsEl.dataset.bound) { fpsEl.dataset.bound = '1'; fpsEl.addEventListener('change', () => { this.settings.fps = fpsEl.checked; saveSettings(this.settings); }); } }
-    for (const [id, key] of [['set-shadows', 'shadows'], ['set-auto', 'auto'], ['set-bewoners', 'bewoners']]) {
+    for (const [id, key] of [['set-shadows', 'shadows'], ['set-auto', 'auto'], ['set-bewoners', 'bewoners'], ['set-realism', 'realism']]) {
       const el = document.getElementById(id); if (!el) continue;
       el.checked = this.settings[key] !== false;
-      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega ? S : null; }); else this.travelers.society = null; } }); }
+      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'realism') this.mega?.setRealism?.(el.checked); if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega ? S : null; }); else this.travelers.society = null; } }); }
     }
     const lodR = document.getElementById('set-lod');
     if (lodR) {

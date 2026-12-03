@@ -1,5 +1,14 @@
 # Changelog
 
+## TERRANOVA 18.0 (ontwikkelversie) · 2026-12-03 — branch `terranova-18` (ronde 1: stap 1–3)
+- Hybride renderer (`js/realism/`): realistische geometrie met een PBR-achtig materiaal dat het licht, de schaduw,
+  de mist en het weer van de voxelwereld deelt; vervangen voxels worden alleen tijdens het meshen verborgen
+  (wereldgegevens, savegames, botsing en bouwmodus ongewijzigd). Instelling *Realistische laag* (aan/uit).
+- Megatower Plaza als eerste realistische referentiegebied: natuursteen, oprit, plantenbakken, 255 bomen,
+  78 lantaarns met lichtplassen, 31 banken, fontein.
+- Tests: `tools/check-plaza18.mjs` (in run-all), `tests/browser/plaza18.cjs`, bench-scènes `p18-*`.
+- Kost merkbaar rekenwerk (SwiftShader A/B ± 1,5× frametijd); geen meting op echte hardware. Zie `docs/terranova-18.md`.
+
 ## TERRANOVA 17.0 (ontwikkelversie) · 2026-12-01b — branch `terranova-17` (ronde 4)
 
 ### Nieuw

@@ -8,7 +8,8 @@ const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const THREE_PATH = process.env.THREE_PATH || path.join(__dirname, '../../node_modules/three/build/three.module.js');
 const SHOTS = process.env.SHOTS, OUT = process.env.BENCH_OUT, SAMPLE = +(process.env.SAMPLE || 15000), ONLY = process.env.ONLY;
-const PROFILE = process.env.LIGHT ? { quality: 'fast', shadows: false, view: 96, lod: 1400, auto: false, fps: false } // LIGHT=1: vast licht profiel (Megatower City in SwiftShader)
+const PROFILE = process.env.PLAZA ? { quality: 'normal', shadows: true, view: 96, lod: 900, auto: false, fps: false } // PLAZA=1 (18.0): schaduwen aan, korte zichtafstand
+  : process.env.LIGHT ? { quality: 'fast', shadows: false, view: 96, lod: 1400, auto: false, fps: false } // LIGHT=1: vast licht profiel (Megatower City in SwiftShader)
   : { quality: 'normal', shadows: true, view: 160, lod: 1600, auto: false, fps: false };
 const WAIT = +(process.env.WAIT || 120000); // hoe lang maximaal wachten tot de omgeving klaar is
 
@@ -39,6 +40,15 @@ const WORLDS = [
     { id: 'r16-toren-oost', hour: 9, place: 'L(6300, G + 120, 5300, 5184, G + 500, 5184)' },
     { id: 'r16-toren-nacht', hour: 22, place: 'L(4300, G + 200, 5800, 5184, G + 500, 5184)' },
     { id: 'r16-toren-lucht', hour: 13, place: 'L(3600, G + 1150, 6600, 5184, G + 500, 5184)' },
+  ] },
+  // TERRANOVA 18.0 (hybride renderer): Megatower Plaza als realistisch referentiegebied — vaste camera's voor vóór/na
+  { id: 'plaza18', start: (p) => p.evaluate(() => document.getElementById('btn-mega').click()), ready: 'g.mega', scenes: [
+    { id: 'p18-plein', hour: 13, place: 'L(5184, G + 1.7, 5330, 5184, G + 22, 5184)' },
+    { id: 'p18-laan', hour: 10, place: 'L(5205, G + 1.7, 5345, 5196, G + 3, 5250)' },
+    { id: 'p18-fontein', hour: 15, place: 'L(5158, G + 1.7, 5062, 5184, G + 1, 5034)' },
+    { id: 'p18-bank', hour: 16, place: 'L(5150, G + 1.5, 5248, 5140, G + 0.3, 5236)' },
+    { id: 'p18-lucht', hour: 14, place: 'L(5040, G + 70, 5330, 5184, G, 5130)' },
+    { id: 'p18-nacht', hour: 22, place: 'L(5158, G + 1.7, 5062, 5184, G + 1, 5034)' },
   ] },
   { id: 'green', start: async (p) => { await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play'); }, ready: 'g.alpRail', scenes: [
     { id: 'munkbay', hour: 12, place: `(async () => { const A = await import('./js/greenisland.js'); const L = A.LINE.M1, st = L.stations.find(s => s.name === 'Munkbay-Centraal'), q = L.at(st.s), d = 6.7; P(q.x - q.tz * d, st.y + 2.2, q.z + q.tx * d, Math.atan2(q.tz, -q.tx) + Math.PI / 2, 0); })()` },
