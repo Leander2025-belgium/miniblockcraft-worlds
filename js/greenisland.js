@@ -41,7 +41,7 @@ export const DEPOT_DEF = [
   { line: 'M3', end: 'start', tail: true, under: true, name: 'Metroremise Munkbay-Oost (M3)' },
   // M4: geen remise meer (18.1): bij Forum ligt nu de ICE Amsterdam (hoger door Grand Central op +1), bij Munkbay-Haven te ondiep
   { line: 'M6', end: 'start', tail: true, under: true, name: 'Metroremise Munkbay-West (M6)' },
-  { line: 'M7', end: 'start', tail: true, under: true, name: 'Metroremise Parkrand (M7)' },
+  { line: 'M7', end: 'end', tail: true, under: true, name: 'Metroremise Munkbay-Zuidwest (M7)' }, // 18.2: M7 begint nu in Grand Central
   { line: 'M8', end: 'end', tail: true, under: true, name: 'Metroremise Hogeschool (M8)' },
   { line: 'M9', end: 'end', tail: true, under: true, name: 'Metroremise Munkbay-Oost (M9)' },
 ];
@@ -1214,12 +1214,14 @@ function depotColumn(col, t, dp) {
 const M_PIN = TRACK + 2.2, M_POUT = M_PIN + 4.2, M_STAIR = 4; // perron 4,2 m breed, trap 4 m breed
 const METRO_PAINT = { M1: B.PAINT_RED, M2: B.PAINT_BLUE, M3: B.PAINT_YELLOW, M4: B.PAINT_GREEN, M5: B.PAINT_GREEN, M6: B.PAINT_BLACK, M7: B.PAINT_RED, M8: B.PAINT_BLUE, M9: B.PAINT_ORANGE, M10: B.PAINT_WHITE };
 function metroCarve(x, z, col, t, top, ctx) {
+  if (GCm.inMetroHall(x, z)) return t; // 18.2: de metrohal van Grand Central tekent zijn eigen sporen en perrons
   for (const L of ctx.metro) {
     const q = L.near(x, z, M_POUT + 1.4 + M_STAIR + 1); if (!q) continue;
     const by = Math.round(q.y), ad = q.d, st = L.stationAt(q.s);
     if (!st) {
-      if (ad > BED + BORE_W + 1.2) continue;
-      t = Math.max(t, boreColumn(col, by, ad, BED, q.s)); continue;
+      const bed = L.trackAt ? BED + L.trackAt(q.s) - TRACK : BED; // 18.2: bij de metrohal liggen de sporen verder uiteen
+      if (ad > bed + BORE_W + 1.2) continue;
+      t = Math.max(t, boreColumn(col, by, ad, bed, q.s)); continue;
     }
     const mid = (st.s0 + st.s1) / 2, sdir = metroStair(L, st, q.sd > 0 ? 1 : -1), u = sdir ? sdir * (q.s - (mid - sdir * 8)) : -99, paint = METRO_PAINT[L.id] || B.PAINT_BLUE;
     if (ad <= BED) { // sporen in de hal
@@ -1723,6 +1725,58 @@ const BUS_REGIONAL = [
   { id: 'R43', kind: 'regional', from: 'Greenport', to: 'Southbay', h: 3600 },
   { id: 'R44', kind: 'regional', from: 'Black Point', to: 'Northcliff', h: 3600 },
   { id: 'B60', kind: 'mountain', from: 'Viridonia', to: 'Silverpine', h: 3600 },
+  // TERRANOVA 18.2 (voorstel): 50 streek- en snelbussen vanaf Munkbay Grand Central (busstation, straatniveau) naar de
+  // grootste plaatsen die over de weg bereikbaar zijn; elke lijn heeft een vast perron (1–15, gedeeld), elk uur
+  { id: 'X30', kind: 'express', from: 'Munkbay', to: 'Westport', h: 3600, gc: true },
+  { id: 'R50', kind: 'regional', from: 'Munkbay', to: 'Riverside', h: 3600, gc: true },
+  { id: 'X31', kind: 'express', from: 'Munkbay', to: 'Rainforest City', h: 3600, gc: true },
+  { id: 'X32', kind: 'express', from: 'Munkbay', to: 'Greenport', h: 3600, gc: true },
+  { id: 'X33', kind: 'express', from: 'Munkbay', to: 'Rodenberg', h: 3600, gc: true },
+  { id: 'X34', kind: 'express', from: 'Munkbay', to: 'Northfield', h: 3600, gc: true },
+  { id: 'X35', kind: 'express', from: 'Munkbay', to: 'Northcliff', h: 3600, gc: true },
+  { id: 'R51', kind: 'regional', from: 'Munkbay', to: 'Silverpine', h: 3600, gc: true },
+  { id: 'R52', kind: 'regional', from: 'Munkbay', to: 'Black Point', h: 3600, gc: true },
+  { id: 'R53', kind: 'regional', from: 'Munkbay', to: 'Beekcliff', h: 3600, gc: true },
+  { id: 'R54', kind: 'regional', from: 'Munkbay', to: 'Stonebroek', h: 3600, gc: true },
+  { id: 'R55', kind: 'regional', from: 'Munkbay', to: 'Stonegate', h: 3600, gc: true },
+  { id: 'R56', kind: 'regional', from: 'Munkbay', to: 'Molenbridge', h: 3600, gc: true },
+  { id: 'R57', kind: 'regional', from: 'Munkbay', to: 'Lindeloo', h: 3600, gc: true },
+  { id: 'R58', kind: 'regional', from: 'Munkbay', to: 'Oakdorp', h: 3600, gc: true },
+  { id: 'X36', kind: 'express', from: 'Munkbay', to: 'Reegate', h: 3600, gc: true },
+  { id: 'R59', kind: 'regional', from: 'Munkbay', to: 'Pinevale', h: 3600, gc: true },
+  { id: 'X37', kind: 'express', from: 'Munkbay', to: 'Larkberg', h: 3600, gc: true },
+  { id: 'X38', kind: 'express', from: 'Munkbay', to: 'Marshzande', h: 3600, gc: true },
+  { id: 'X39', kind: 'express', from: 'Munkbay', to: 'Embercliff', h: 3600, gc: true },
+  { id: 'X40', kind: 'express', from: 'Munkbay', to: 'Silverhaven', h: 3600, gc: true },
+  { id: 'X41', kind: 'express', from: 'Munkbay', to: 'Maanrode', h: 3600, gc: true },
+  { id: 'X42', kind: 'express', from: 'Munkbay', to: 'Reeham', h: 3600, gc: true },
+  { id: 'X43', kind: 'express', from: 'Munkbay', to: 'Hoogbridge', h: 3600, gc: true },
+  { id: 'R60', kind: 'regional', from: 'Munkbay', to: 'Groendorp', h: 3600, gc: true },
+  { id: 'R61', kind: 'regional', from: 'Munkbay', to: 'Blackhaven', h: 3600, gc: true },
+  { id: 'X44', kind: 'express', from: 'Munkbay', to: 'Voskerke', h: 3600, gc: true },
+  { id: 'R62', kind: 'regional', from: 'Munkbay', to: 'Blackgate', h: 3600, gc: true },
+  { id: 'X45', kind: 'express', from: 'Munkbay', to: 'Berkhoven', h: 3600, gc: true },
+  { id: 'X46', kind: 'express', from: 'Munkbay', to: 'Bruggate', h: 3600, gc: true },
+  { id: 'X47', kind: 'express', from: 'Munkbay', to: 'Berkzande', h: 3600, gc: true },
+  { id: 'R63', kind: 'regional', from: 'Munkbay', to: 'Berkham', h: 3600, gc: true },
+  { id: 'R64', kind: 'regional', from: 'Munkbay', to: 'Wilgbroek', h: 3600, gc: true },
+  { id: 'R65', kind: 'regional', from: 'Munkbay', to: 'Embergate', h: 3600, gc: true },
+  { id: 'R66', kind: 'regional', from: 'Munkbay', to: 'Blackfield', h: 3600, gc: true },
+  { id: 'X48', kind: 'express', from: 'Munkbay', to: 'Molenberg', h: 3600, gc: true },
+  { id: 'R67', kind: 'regional', from: 'Munkbay', to: 'Berkfield', h: 3600, gc: true },
+  { id: 'R68', kind: 'regional', from: 'Munkbay', to: 'Voshaven', h: 3600, gc: true },
+  { id: 'R69', kind: 'regional', from: 'Munkbay', to: 'Oosthoven', h: 3600, gc: true },
+  { id: 'R70', kind: 'regional', from: 'Munkbay', to: 'Fernhaven', h: 3600, gc: true },
+  { id: 'R71', kind: 'regional', from: 'Munkbay', to: 'Meerzande', h: 3600, gc: true },
+  { id: 'R72', kind: 'regional', from: 'Munkbay', to: 'Berkford', h: 3600, gc: true },
+  { id: 'R73', kind: 'regional', from: 'Munkbay', to: 'Zonhout', h: 3600, gc: true },
+  { id: 'R74', kind: 'regional', from: 'Munkbay', to: 'Larkhoven', h: 3600, gc: true },
+  { id: 'R75', kind: 'regional', from: 'Munkbay', to: 'Whiteberg', h: 3600, gc: true },
+  { id: 'R76', kind: 'regional', from: 'Munkbay', to: 'Larkhill', h: 3600, gc: true },
+  { id: 'R77', kind: 'regional', from: 'Munkbay', to: 'Sterford', h: 3600, gc: true },
+  { id: 'R78', kind: 'regional', from: 'Munkbay', to: 'Westhaven', h: 3600, gc: true },
+  { id: 'R79', kind: 'regional', from: 'Munkbay', to: 'Groenbury', h: 3600, gc: true },
+  { id: 'R80', kind: 'regional', from: 'Munkbay', to: 'Kingsham', h: 3600, gc: true },
 ];
 const BUS_COLOR = { city: '#2a9d4b', express: '#1f6fd1', regional: '#e3b712', mountain: '#c0392b', airport: '#13a6a6', night: '#333a48' };
 function roadPath(from, to, kind) {
@@ -1805,6 +1859,7 @@ export function _cityBusRun(bx, z0, z1) { return cityRun(bx, z0, z1); }
 // westkant): over de busbaan in de hal naar het zuiden, dan over de straat ten zuiden van het station naar hun route
 let TRAM_NEAR_ = null; const TRAM_NEAR = { *[Symbol.iterator]() { TRAM_NEAR_ ||= LINES.filter(L => L.tram); yield* TRAM_NEAR_; } };
 export const GC_BUS_BAY = { X10: 1, R31: 2, R32: 3 };
+{ let n = 3; for (const b of BUS_REGIONAL) if (b.gc) GC_BUS_BAY[b.id] = (n++ % GCm.BUS.bays) + 1; }
 const GC_PAVE = new Map(); // busbaan buiten het station: cel van 8 m -> punten [x, z, y]
 function gcBusPave(x, z, col, t) {
   const l = GC_PAVE.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!l) return t;
