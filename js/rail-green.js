@@ -18,6 +18,10 @@ const SERVICES = [...RAIL_SERVICES, ...METRO_SERVICES, ...tramServices(TRAMS), .
 const MPAINT = { M1: B.PAINT_RED, M2: B.PAINT_BLUE, M3: B.PAINT_YELLOW, M4: B.PAINT_GREEN, M5: B.PAINT_GREEN, M6: B.PAINT_BLACK, M7: B.PAINT_RED, M8: B.PAINT_BLUE, M9: B.PAINT_ORANGE, M10: B.PAINT_WHITE };
 const metroLiv = Object.fromEntries(Object.keys(METRO_LINES).map(id => ['M' + id.slice(1), [B.PAINT_WHITE, MPAINT[id]]]));
 import { B } from './blocks.js';
+import * as GCm from './greenisland-gc.js';
+import { Route } from './railroute.js';
+// doorgaande treinen over een overloopwissel (Route) volgen in Munkbay Grand Central het standaardspoor van de lijn
+Route.gcShift = (L, p, d) => (GCm.isGCLine(L) && GCm.inYard(p.x) && GCm.inRegion(p.x, p.z) ? GCm.shiftFor(L, p, d, GCm.trackFor(null, L.id, d)) : null);
 
 export const NET = {
   id: 'greenisland', title: '🚆 OV-kaart Greenisland (trein, metro, tram, bus)', LINES, LINE, STATIONS_ALL, TRACK, trackOffset, LIFTS: [], CROSSINGS: levelCrossings(), groundAt, MW, ML, SERVICES,
@@ -30,6 +34,16 @@ export const NET = {
   ],
   // remises (js/depot.js, js/depotsim.js): opstelsporen, omloop, uit- en inrukken
   depots: DEPOTS,
+  // 18.1 Munkbay Grand Central: elke trein rijdt over de wisselstraat naar zijn eigen perronspoor (js/greenisland-gc.js)
+  trackShift: (L, p, dir, sv) => (GCm.isGCLine(L) && GCm.inYard(p.x) && GCm.inRegion(p.x, p.z) ? GCm.shiftFor(L, p, dir, GCm.trackFor(sv, L.id, dir)) : null),
+  gcBlocks: (L, p, dir, sv) => (GCm.isGCLine(L) ? GCm.blocksAt(L.id, dir, GCm.trackFor(sv, L.id, dir), p.x, p.z) : null),
+  platformOf: (sv, dir, name, L) => {
+    if (name !== GCm.STATION) return sv.platform?.[name] || 0;
+    if (GCm.isGCLine(LINE[sv.line])) return GCm.trackFor(sv, sv.line, dir);
+    if (L && L.route) { const st = L.stations.find(s => s.name === name), m = st && L.route.locate(st.s); if (m && m.L && GCm.isGCLine(m.L)) return GCm.trackFor(null, m.L.id, m.dir * dir); }
+    return sv.platform?.[name] || 0;
+  },
+  grandCentral: GCm,
   mapImage: './assets/greenisland-map.jpg',
   mapLabels: [...PEAKS.map(p => [`▲ ${p.name} ${p.h}`, p.x, p.z]), ...AREAS.filter(a => a.kind === 'airport').map(a => ['✈ Munkbay Airport', a.x, a.z, '#dfe'])],
   // internationale treinen: aan het einde van de Noordzeetunnel reis je verder naar een echte stad

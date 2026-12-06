@@ -19,6 +19,8 @@ export function depotPlan(D, RUNS, h) {
   // doorgaande diensten over een wissel (S11/S12) eindigen op een andere lijn: die tellen niet mee in de omloop van deze remise
   const ownA = (r) => r.pr.L === L;
   for (const r of RUNS) {
+    // 18.1: de extra diensten van Grand Central keren aan hun eindpunt (eigen stellen, geen rangeerrit)
+    if (r.sv.canon === false) continue;
     const n = Math.round(P / r.h);
     const dep = r.dir === D.e && ownA(r), arr = r.pr.L === L && r.dir === -D.e;
     if (!dep && !arr) continue;

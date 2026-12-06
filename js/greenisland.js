@@ -11,6 +11,7 @@ import { rawHeight, coastDist, lakeAt, riverAt, fbm, sstep, cliffAmount } from '
 import { ALL_PLACES, PLACE } from './greenisland-places.js';
 import { ROADS as ROAD_ROUTES, SEA as SEA_ROUTES } from './greenisland-routes.js';
 import { LINES, LINE, STATIONS_ALL, TRACK, BED, trackOffset } from './green-net.js';
+import * as GCm from './greenisland-gc.js';
 import { RLine } from './rline.js';
 import { FAMILIES, familyMix, chooseFamily, archColumn } from './greenisland-arch.js';
 import { buildLifts, liftColumn, liftUV } from './lifts.js';
@@ -38,7 +39,7 @@ export const DEPOT_DEF = [
   { line: 'M1', end: 'start', tail: true, under: true, name: 'Metroremise Munkbay-Noord (M1)' },
   { line: 'M2', end: 'start', tail: true, under: true, name: 'Metroremise West Munkbay (M2)' },
   { line: 'M3', end: 'start', tail: true, under: true, name: 'Metroremise Munkbay-Oost (M3)' },
-  { line: 'M4', end: 'start', tail: true, under: true, name: 'Metroremise Forum (M4)' },
+  // M4: geen remise meer (18.1): bij Forum ligt nu de ICE Amsterdam (hoger door Grand Central op +1), bij Munkbay-Haven te ondiep
   { line: 'M6', end: 'start', tail: true, under: true, name: 'Metroremise Munkbay-West (M6)' },
   { line: 'M7', end: 'start', tail: true, under: true, name: 'Metroremise Parkrand (M7)' },
   { line: 'M8', end: 'end', tail: true, under: true, name: 'Metroremise Hogeschool (M8)' },
@@ -1222,7 +1223,20 @@ function metroCarve(x, z, col, t, top, ctx) {
   }
   return t;
 }
+// 18.1 Munkbay Grand Central: in het stationsgebied komen de 6 lijnen niet uit railColumn maar uit het nieuwe spoordek
+// (30 perronsporen en de wisselstraten, js/greenisland-gc.js); de rest van de kolom (straten, grond) blijft
+const GC_LINES = LINES.filter(GCm.isGCLine);
+function gcColumn(x, z, col, slope, ctx, h) {
+  if (!ctx.noGC) ctx.noGC = { ...ctx, lines: ctx.lines.filter(L => !GCm.isGCLine(L)), gcInner: true };
+  let t = fillColumnSurface(x, z, col, slope, ctx.noGC, h);
+  const gy = Math.round(G + h);
+  if (GCm.inStation(x, z)) { for (let y = GCm.GL + 1; y <= Math.max(t, GCm.Y + 20); y++) col[y] = 0; treeKind = 0; return GCm.stationColumn(x, z, col); }
+  const yc = GCm.yardColumn(x, z, col, Math.min(gy, t), t, GC_LINES);
+  if (yc >= 0) { treeKind = 0; return yc; }
+  return t;
+}
 function fillColumnSurface(x, z, col, slope, ctx, h) {
+  if (!ctx.gcInner && GCm.inYard(x) && GCm.inRegion(x, z)) return gcColumn(x, z, col, slope, ctx, h);
   treeKind = 0;
   const top = Math.round(G + h);
   col[0] = B.BEDROCK;
@@ -1429,10 +1443,13 @@ function tilePaths(X0, Z0, lines) {
     const s0 = Math.max(0, L.s[i0] - 8), s1 = Math.min(L.len, L.s[i1] + 8);
     for (const side of [1, -1]) {
       const pts = [], p = {};
-      for (let s = s0; s <= s1 + 0.01; s += 4) { L.at(Math.min(s, s1), p); const off = trackOffset(L, s) * side, px = p.x - p.tz * off, pz = p.z + p.tx * off, q = L.near(Math.floor(px), Math.floor(pz), 40); pts.push([px, pz, Math.round(q ? q.y : p.y)]); }
+      for (let s = s0; s <= s1 + 0.01; s += 4) { L.at(Math.min(s, s1), p); if (GCm.isGCLine(L) && GCm.inRegion(p.x, p.z)) { pts.push([1e9, 1e9, 0]); continue; } const off = trackOffset(L, s) * side, px = p.x - p.tz * off, pz = p.z + p.tx * off, q = L.near(Math.floor(px), Math.floor(pz), 40); pts.push([px, pz, Math.round(q ? q.y : p.y)]); }
       clipPush('train', pts);
     }
   }
+  // 18.1 Munkbay Grand Central: alle rijwegen door de wisselstraten en langs de 30 perronsporen
+  if (X0 + T + 8 > GCm.REGION.x0 && X0 - 8 < GCm.REGION.x1 && Z0 + T + 8 > GCm.REGION.z0 && Z0 - 8 < GCm.REGION.z1)
+    for (const r of GCm.yardIndex(GC_LINES).routes) clipPush('train', r.pts.map(([x, z, y]) => [x, z, Math.round(y)]));
   // rails van de overloopwissels
   for (const c of XO) {
     const b = c.box; if (b.x1 < X0 - 8 || b.x0 > X0 + T + 8 || b.z1 < Z0 - 8 || b.z0 > Z0 + T + 8) continue;

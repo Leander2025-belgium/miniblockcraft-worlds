@@ -171,6 +171,21 @@ export const SERVICES = [
   { id: 'VB', line: 'VB', name: 'Silverpine Bergbahn', liv: 'GB', cars: ['rack', 'rack'], vmax: 12, h: 3600, acc: 0.5, canon: false },
   { id: 'NT', line: 'IC2', name: 'Nachttrein Westport–Munkbay', liv: 'EN', stops: ['Westport', 'Viridonia', 'Munkbay Central'], cars: ['loco', 'sleeper', 'sleeper', 'dining', 'coach2'], vmax: 39, h: 86400, hours: [22, 6], canon: false },
   { id: 'GW', line: 'IC2', name: 'Goederentrein Westport–Munkbay', liv: 'G', stops: [], cars: ['locoD', 'box', 'tank', 'box', 'flat', 'box', 'tank'], vmax: 25, h: 7200, freight: true, acc: 0.35, canon: false },
+  // 18.1 Munkbay Grand Central (voorstel): extra diensten zodat alle 30 perronsporen een echte dienst hebben (zie js/greenisland-gc.js)
+  { id: 'ICE-FS', line: 'ICEF', name: 'ICE Sprinter Frankfurt', liv: 'ICE', cars: ['iceHead', 'ice', 'ice', 'iceHead'], vmax: 69, h: 7200, acc: 0.8, international: 'frankfurt', hours: [6, 21], canon: false },
+  { id: 'EN-F', line: 'ICEF', name: 'EuroNight Frankfurt', liv: 'EN', cars: ['loco', 'sleeper', 'sleeper', 'dining', 'coach2'], vmax: 55, h: 86400, international: 'frankfurt', hours: [21, 23], canon: false },
+  { id: 'IC-A', line: 'ICEA', name: 'IC Amsterdam', liv: 'GI', cars: ['loco', 'coach1', 'coach2', 'coach2', 'dining', 'coach2'], vmax: 55, h: 7200, international: 'amsterdam', hours: [7, 20], canon: false },
+  { id: 'EN-A', line: 'ICEA', name: 'EuroNight Amsterdam', liv: 'EN', cars: ['loco', 'sleeper', 'sleeper', 'dining', 'coach2'], vmax: 55, h: 86400, international: 'amsterdam', hours: [22, 24], canon: false },
+  { id: 'ICE-AS', line: 'ICEA', name: 'ICE Sprinter Amsterdam', liv: 'ICE', cars: ['iceHead', 'ice', 'ice', 'iceHead'], vmax: 69, h: 7200, acc: 0.8, international: 'amsterdam', hours: [6, 21], canon: false },
+  { id: 'AX2', line: 'AX1', name: 'AX2 Airport Shuttle', liv: 'AX', cars: ['axCab', 'axCab'], vmax: 44, h: 1800, acc: 1.0, hours: [6, 22], canon: false },
+  { id: 'AX3', line: 'AX1', name: 'AX3 Airport Express (spits)', liv: 'AX', cars: ['axCab', 'axMid', 'axMid', 'axCab'], vmax: 44, h: 3600, acc: 1.0, hours: [6.5, 10], canon: false },
+  { id: 'RE11', line: 'IC1', name: 'RE11 Oostkust Regio', liv: 'GR', cars: ['ddCab', 'ddMid', 'ddCab'], vmax: 39, h: 3600, acc: 0.9, hours: [5.5, 23], canon: false },
+  { id: 'IC4', line: 'IC1', name: 'IC4 Southbay Express', liv: 'GI', stops: ['Easthaven', 'Munkbay Central', 'Southbay'], cars: ['loco', 'coach1', 'coach2', 'coach2'], vmax: 44, h: 7200, hours: [6, 21], canon: false },
+  { id: 'IR13', line: 'IC1', name: 'IR13 Easthaven – Southbay', liv: 'GR', stops: ['Easthaven', 'Munkbay-Noord', 'Munkbay Central', 'Munkbay-Zuid', 'Southbay'], cars: ['ddCab', 'ddMid', 'ddMid', 'ddCab'], vmax: 39, h: 7200, hours: [6, 22], canon: false },
+  { id: 'S2', line: 'S1', name: 'S2 Munkbay S-Bahn Express', liv: 'GS', stops: ['West Munkbay', 'Central Park', 'Munkbay Central', 'Eastside', 'Eastport Central'], cars: ['sbCab', 'sbMid', 'sbCab'], vmax: 25, h: 1800, acc: 1.0, hours: [6, 21], canon: false },
+  { id: 'RE21', line: 'IC2', name: 'RE21 Viridonia Regio', liv: 'GR', cars: ['ddCab', 'ddMid', 'ddCab'], vmax: 39, h: 3600, acc: 0.9, hours: [5.5, 23], canon: false },
+  { id: 'IC22', line: 'IC2', name: 'IC22 Westport Express', liv: 'GV', stops: ['Munkbay Central', 'Riverside', 'Viridonia', 'Westport'], cars: ['loco', 'coach1', 'coach2', 'coach2'], vmax: 44, h: 7200, hours: [6, 21], canon: false },
+  { id: 'RE22', line: 'IC2', name: 'RE22 Riverside Pendel', liv: 'GR', stops: ['Munkbay Central', 'Munkbay-West', 'Riverside'], cars: ['ddCab', 'ddCab'], vmax: 39, h: 3600, acc: 0.9, hours: [6, 20], canon: false },
 ];
 
 // ---------- metro (fase 4) ----------

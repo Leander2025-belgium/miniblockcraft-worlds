@@ -374,7 +374,7 @@ async function playMap(id, at) {
   const baseV = new Map();
   const provider = (tx, tz) => new Promise((resolve, reject) => {
     store.cacheGet(mapKeys.edit(map, tx, tz)).then(async (ed) => {
-      baseV.set(tx + ',' + tz, ed && ed.rle ? (ed.v ?? (map.id === 'megatower' ? 6 : map.version)) : map.version);
+      baseV.set(tx + ',' + tz, ed && ed.rle ? (ed.v ?? (map.id === 'megatower' ? 6 : map.id === 'greenisland' ? 11 : map.version)) : map.version);
       let mine = null;
       // eigen bouwwerken: controleren voor gebruik (lengte en, sinds 15.0, controlegetal); beschadigd = apart bewaren
       // (niet weggooien) en de vorige versie van dit stuk terugzetten, of anders het gewone landschap tonen
@@ -412,6 +412,20 @@ async function playMap(id, at) {
     if (old && old.rle && store.rleLength(old.rle) === T * T * old.H && (old.crc === undefined || store.fnv(old.rle) === old.crc)) await store.cachePut(k + store.PREV, old).catch(() => {});
     return store.cachePut(k, { rle, H, y0: y0 || 0, edge: edge || null, crc: store.fnv(rle), saved: Date.now(), v: baseV.get(tx + ',' + tz) ?? map.version });
   };
+  // TERRANOVA 18.1: Greenisland generator 11 → 12 (Munkbay Grand Central). Een bewerkt stuk blijft altijd zoals jij het
+  // bewaard hebt (er wordt niets overschreven); van elk bewerkt stuk in het vernieuwde stationsgebied wordt eenmalig een
+  // herstelbare kopie '<sleutel>@v11' gemaakt, zodat een latere (optionele) migratie altijd terug te draaien is.
+  if (map.id === 'greenisland') (async () => {
+    const GCm = await import('./greenisland-gc.js'), R = GCm.REGION;
+    const rows = (await store.cacheGetPrefix('greenisland-edit-').catch(() => [])).filter(r => /-edit-\d+-\d+$/.test(r.key) && r.value && r.value.rle);
+    let n = 0;
+    for (const r of rows) {
+      const [tx, tz] = r.key.match(/-edit-(\d+)-(\d+)$/).slice(1).map(Number), v = r.value.v ?? 11;
+      if (v >= 12 || (tx + 1) * T < R.x0 || tx * T > R.x1 || (tz + 1) * T < R.z0 || tz * T > R.z1) continue;
+      if (!(await store.cacheHas(r.key + '@v11').catch(() => true))) { await store.cachePut(r.key + '@v11', r.value).catch(() => {}); n++; }
+    }
+    if (n) flash(`Munkbay Grand Central is vernieuwd. Je ${n} eigen bouwstuk(ken) daar blijven zoals ze waren; er is een back-up gemaakt.`);
+  })().catch(() => {});
   const isCity = map.id === CITY.id, isMetro = map.kind === 'proc', PR = PROC[map.id] || PROC[METRO.id];
   $('#menu').hidden = true;
   const isBE = map.id === BELGIE.id;

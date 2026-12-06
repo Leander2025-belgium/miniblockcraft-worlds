@@ -6,6 +6,7 @@ import { rawHeight, coastDist } from './greenisland-terrain.js';
 import { LINE_PLAN, METRO_LINES, G, CENTRAL } from './greenisland-data.js';
 import { RAIL } from './greenisland-routes.js';
 import { TRAMS } from './greenisland-trams.js';
+import { Y as GC_Y, FLAT_W, FLAT_E, LINES_GC, nearYard as gcRegion } from './greenisland-gc.js';
 
 // grond voor het hellingsprofiel: onder zee diep (het spoor duikt in een tunnel), op land de echte grond
 // (internationale lijnen en de AX1 rijden onder de stad door: 'deep' meter onder de grond)
@@ -37,6 +38,7 @@ function build() {
     L.metro = !!plan.metro;
     L.international = plan.international || null;
     L.findStations();
+    for (const st of L.stations) if (st.central) { const e = LINES_GC[id] && LINES_GC[id].tx < 0; st.flat0 = e ? FLAT_E : FLAT_W; st.flat1 = e ? FLAT_W : FLAT_E; } // 18.1: Grand Central op +1, vlak tot voorbij de wisselstraten
     lines.push(L);
   }
   // trams: rijden op straatniveau over de lanen (hoogte rechtstreeks van de straat, geen tunnels of viaducten)
@@ -51,7 +53,8 @@ function build() {
     trams.push(L);
   }
   // Munkbay Central ligt op straatniveau (ook voor de lijnen die daarna onder de stad duiken)
-  const levels = new Map([['Munkbay Central', Math.round(G + rawHeight(CENTRAL.x, CENTRAL.z) + 0.5)]]);
+  const levels = new Map([['Munkbay Central', GC_Y]]); // 18.1: Munkbay Grand Central ligt op +1 (13 m boven de straat)
+  void CENTRAL;
   for (const L of lines) L.profile(levels);
   for (const L of lines) L.buildGrid();
   const crossings = [];
@@ -63,6 +66,7 @@ function build() {
       const q = A.near(Bl.x[i], Bl.z[i], 6);
       if (!q) continue;
       if (A.stationAt(q.s) || Bl.stationAt(Bl.s[i])) continue;
+      if (gcRegion(Bl.x[i], Bl.z[i])) continue; // 18.1: in de wisselstraat van Grand Central gelijkvloers (rijwegvergrendeling)
       const dA = A.at(q.s), dB = Bl.at(Bl.s[i]);
       void dA; void dB; // ook bijna evenwijdige lijnen die over elkaar zouden lopen, worden gescheiden
       if (crossings.some(c => c.b === Bl && Math.abs(c.sb - Bl.s[i]) < 200)) continue;

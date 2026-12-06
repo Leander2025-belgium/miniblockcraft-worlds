@@ -46,6 +46,7 @@ export class RailInfra {
       for (let s = 0; s < L.len; s += STEP) {
         L.at(s, q);
         if (Math.abs(q.x - p.x) > R || Math.abs(q.z - p.z) > R) continue;
+        if (this.gc && this.gc.M.isGCLine(L) && this.gc.M.inRegion(q.x, q.z)) continue; // Grand Central: zie onder
         const off = this.trackOffset(L, s), tracks = off ? [-off, off] : [0], yaw = Math.atan2(q.tx, q.tz);
         const tunnel = q.kind === 1, nx = -q.tz, nz = q.tx;
         if (electric) {
@@ -78,6 +79,16 @@ export class RailInfra {
         const into = s0 < st.s0 ? 1 : -1;
         this.switches.push({ L, s: s0, x: q.x, y: q.y, z: q.z, nx, nz, yaw: yaw + (into < 0 ? Math.PI : 0), throw: 0, target: 0 });
         ns++;
+      }
+    }
+    // 18.1 Munkbay Grand Central: rijdraad boven elke rijweg (wisselstraten en 30 perronsporen); de masten en
+    // portalen zijn in de perronhal stalen kolommen in de tussenstroken (voxels, js/greenisland-gc.js)
+    if (this.gc) for (const r of this.gc.routes) {
+      const P = r.pts;
+      for (let i = 0; i + 6 < P.length; i += 6) {
+        const a = P[i], b = P[i + 6];
+        if (Math.abs(a[0] - p.x) > R || Math.abs(a[1] - p.z) > R) continue;
+        wires.push(a[0], a[2] + WIRE, a[1], b[0], b[2] + WIRE, b[1]);
       }
     }
     // wisselmotor, lantaarn en wisselbord bij de wissels tussen lijnen

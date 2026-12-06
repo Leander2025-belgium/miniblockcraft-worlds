@@ -7,6 +7,7 @@
 import { B } from '../js/blocks.js';
 const A = await import('../js/greenisland.js');
 const { LINES, trackOffset, ROADS } = A;
+const GCm = await import('../js/greenisland-gc.js'); // 18.1: sporen in de wisselstraat van Grand Central liggen verschoven (tools/check-gc181.mjs)
 const T = 128, fails = [], out = { rail: 0, railN: 0, clear: 0, grade: 0, plat: 0, bld: 0, bldCols: 0, road: 0, roadN: 0, seam: 0, seamN: 0 };
 const BED = new Set([B.BALLAST, B.CONCRETE, B.ASPHALT, B.GRAVEL, B.STONE, B.METAL, B.LINE_WHITE]); // (overweg: rails in het asfalt)
 const cache = new Map(), col = (x, z) => A._columnAt(Math.floor(x), Math.floor(z), cache);
@@ -50,7 +51,7 @@ for (const pn of ['Munkbay', 'Riverside', 'Westport', 'Viridonia']) {
       const free = (y0, n) => { for (let y = y0; y < y0 + n; y++) if (cc[y] && cc[y] !== B.LAMP) return y; return 0; };
       if (r.type === 'overweg') { const y0 = Math.round(r.ry + A.G + 1), y = [y0, y0 - 1, y0 + 1].find(v => [B.METAL, B.ASPHALT, B.LINE_WHITE].includes(cc[v])) ?? y0; if (![B.METAL, B.ASPHALT, B.LINE_WHITE].includes(cc[y]) || free(y + 1, 5)) bad = `overweg niet vrij (blok ${cc[y]})`; }
       else if (r.type === 'brug') { const y = r.deckY; if (![B.ASPHALT, B.LINE_WHITE].includes(cc[y]) || free(y + 1, 4)) bad = `geen vrij brugdek op ${y} (blok ${cc[y]})`; }
-      else if (r.type === 'onder') { let y = Math.round(A.G + r.sy); while (y > 1 && !cc[y]) y--; if (free(y + 1, 6)) bad = `onderdoorgang dicht boven ${y}`; }
+      else if (r.type === 'onder') { let y = Math.round(A.G + r.sy); while (y > 1 && !cc[y]) y--; const y0 = y; while (cc[y + 1] && y < y0 + 8) y++; /* vanaf het echte wegdek */ if (free(y + 1, 6)) bad = `onderdoorgang dicht boven ${y}`; }
       if (bad) { out.sxBad++; if (fails.length < 40) fails.push(`${pn}: straat × ${r.L.id} (${r.type}) bij (${Math.round(cx)},${Math.round(cz)}): ${bad}`); }
     }
   }
@@ -118,14 +119,16 @@ for (const L of LINES) if (!L.tram) {
     if (p.y < 4) continue; // onderzeese tunnel (onder het tegelbereik): de diepe ondergrond graaft die uit
     for (const side of [1, -1]) {
       const off = trackOffset(L, s) * side, x = p.x - p.tz * off, z = p.z + p.tx * off, q = L.near(Math.floor(x), Math.floor(z), 40), by = Math.round(q ? q.y : p.y), { col: c } = col(x, z);
+      if (GCm.isGCLine(L) && GCm.inYard(x) && GCm.inRegion(x, z)) continue;
       out.railN++;
-      if (!BED.has(c[by])) { out.rail++; if (fails.length < 30) fails.push(`${L.id} geen spoorbed bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}) blok ${c[by]}`); }
+      if (!BED.has(c[by])) { out.rail++; if (fails.length < 80) fails.push(`${L.id} geen spoorbed bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}) blok ${c[by]}`); }
       let blocked = 0; for (let y = by + 1; y <= by + 5; y++) if (c[y] && c[y] !== B.LAMP && c[y] !== B.WATER) blocked++;
-      if (blocked) { out.clear++; if (fails.length < 30) fails.push(`${L.id} spoor niet vrij bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}) soort ${p.kind}`); }
+      if (blocked) { out.clear++; if (fails.length < 80) fails.push(`${L.id} spoor niet vrij bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}) soort ${p.kind}`); }
     }
   }
   for (const st of L.stations) {
     if (st.intl && st.y < 4) continue;
+    if (st.central && GCm.isGCLine(L)) continue; // perrons van Grand Central: tools/check-gc181.mjs
     let ok = 0;
     for (const f of [-0.2, 0.05, 0.3]) for (const side of [1, -1]) { const q = L.at(st.s + f * st.len), d = (L.single ? 2.5 : 2.5) + 2.2 + 2.6, x = q.x - q.tz * d * side, z = q.z + q.tx * d * side, { col: c } = col(x, z); if ([B.TILE, B.LINE_YELLOW, B.LINE_WHITE, B.CONCRETE].includes(c[st.y + 1])) ok++; }
     if (ok < 4) { out.plat++; fails.push(`${L.id} perron ${st.name}: ${ok}/6 meetpunten op perronhoogte`); }
@@ -192,5 +195,5 @@ console.log(`buspunten ${out.busN} · niet op de weg of niet vrij ${out.bus}`);
 console.log(`trampunten ${out.tramN} · niet vrij of niet in de straat ${out.tram}`);
 console.log(`spoorpunten ${out.railN} · zonder spoorbed ${out.rail} · niet vrij ${out.clear} · te steil ${out.grade} · perronfouten ${out.plat}`);
 console.log(`gebouwkolommen ${out.bldCols} · zwevende vloeren ${out.bld} · naden >2 blokken ${out.seam}/${out.seamN} · wegtreden >1 blok ${out.road}/${out.roadN}`);
-for (const f of fails.slice(0, 40)) console.log('  ' + f);
+for (const f of fails.slice(0, 80)) console.log('  ' + f);
 if (out.rail + out.clear + out.grade + out.plat + out.bld + out.road || out.seam > out.seamN * 0.03) process.exitCode = 1;

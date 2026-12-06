@@ -93,9 +93,15 @@ export class RLine {
       if (!levels.has(key(st))) levels.set(key(st), y);
       if (!metro && !levels.has(st.name)) levels.set(st.name, y);
       st.y = y;
-      for (let i = this.idx(st.s0 - 30); i <= Math.min(n - 1, this.idx(st.s1 + 30)); i++) fix[i] = y;
+      for (let i = this.idx(st.s0 - (st.flat0 ?? 30)); i <= Math.min(n - 1, this.idx(st.s1 + (st.flat1 ?? 30))); i++) fix[i] = y;
     }
-    for (const a of this.anchors) fix[this.idx(a.s)] = a.y;
+    // een station (en zijn vlakke stuk) gaat voor; een ankerpunt dat vanaf daar niet haalbaar is binnen de helling, vervalt
+    for (const a of this.anchors) {
+      const i = this.idx(a.s); if (!isNaN(fix[i])) continue;
+      let ok = true;
+      for (let j = Math.max(0, i - 400); j < Math.min(n, i + 400) && ok; j++) if (!isNaN(fix[j]) && Math.abs(fix[j] - a.y) > g * Math.abs(this.s[j] - this.s[i])) ok = false;
+      if (ok) fix[i] = a.y;
+    }
     // gewenste hoogte: de grond, maar afgevlakt (een spoorlijn volgt de grote vorm)
     const want = new Float32Array(n), W = Math.round(240 / ds);
     let acc = 0; const pre = new Float64Array(n + 1);
