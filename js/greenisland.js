@@ -1117,6 +1117,7 @@ function fillColumn(x, z, col, slope, ctx, h) {
   deepTunnels.length = 0;
   let t = fillColumnSurface(x, z, col, slope, ctx, h);
   if (busStopGrid().at(x, z).length) t = busShelter(x, z, col, t, Math.round(G + h));
+  if (GC_PAVE.size && !GCm.inStation(x, z)) t = gcBusPave(x, z, col, t);
   for (const [L, q, bed] of deepTunnels) { const by = Math.round(q.y), top0 = t; t = Math.max(t, boreColumn(col, by, q.d, bed, q.s)); t = Math.max(t, ventShaft(col, by, top0, q.d, bed, q.s)); }
   // verbindingsspoor van een overloopwissel: ballast in een S-bocht van het ene spoor naar het andere
   const xo = XO.length ? crossoverNear(XO, x + 0.5, z + 0.5, 2.6) : null;
@@ -1251,7 +1252,12 @@ function fillColumnSurface(x, z, col, slope, ctx, h) {
     // straat over of onder het spoor (stadsstraten)
     { const u = urbanAt(x, z); if (u && u.dens > 0.12) { const st = streetAt(x, z, u); if (st.street) { const r = streetRail(x, z, st, u);
       if (r && r.type === 'brug' && r.a < r.reach) t = Math.max(t, streetColumn(st, u, x, z, col, top));
+      // 18.1: ook een straat die langs (onder) een hoog viaduct loopt, bv. tram T1 onder de ICE Frankfurt naar Grand Central
       if (r && r.type === 'onder' && r.a <= r.half + 2) { const keep = col.slice(top + 6, rc + 2); streetColumn(st, u, x, z, col, top); col.set(keep, top + 6); }
+      else if ((!r || r.type !== 'brug') && rc > top + 9) { // 18.1: straat langs/onder een hoog viaduct (tram T1 onder de ICE Frankfurt): op de hoogte van de tram
+        let sy = top; for (const L of TRAM_NEAR) { const q = L.near(x, z, 10); if (q) { sy = Math.round(q.y); break; } }
+        for (let y = Math.max(1, top - 3); y < sy; y++) if (!col[y]) col[y] = B.STONE;
+        const keep = col.slice(sy + 7, rc + 2); for (let y = sy + 1; y < sy + 7; y++) col[y] = 0; streetColumn(st, u, x, z, col, sy); col.set(keep, sy + 7); }
     } } }
     // weg onder een viaduct door: het wegdek onder het brugdek
     { const rq = roadNear(x, z, 16); if (rq && rq.d <= rq.R.hw + 5.5 && Math.round(rq.y) - 1 < rc - 6) { const keep = col.slice(Math.round(rq.y) + 4, rc + 2); const rd = roadColumn(x, z, col, top); if (rd >= 0) { col.set(keep, Math.round(rq.y) + 4); } } }
@@ -1670,7 +1676,7 @@ function busLineFrom(id, name, kind, pts, ys, lane, stops) {
   const near = new Grid(64); pts.forEach((p, i) => near.add(i, p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1));
   const idxAt = (x, z) => { let b = 0, bd = 1e18; for (let r = 0; r <= 1; r++) for (const dz of [-64, 0, 64]) for (const dx of [-64, 0, 64]) for (const i of near.at(x + dx, z + dz)) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
   const laneArr = new Float32Array(L.n);
-  for (let i = 0; i < L.n; i++) { const k = idxAt(L.x[i], L.z[i]); laneArr[i] = lane[k]; if (kind === 'city') { L.y[i] = ys[k]; continue; } const q = roadNear(L.x[i], L.z[i], 12); L.y[i] = q ? q.y - 1 : ys[k]; if (q) laneArr[i] = q.R.kind === 'A' ? 5.5 : q.R.hw / 2; } // precies het wegdek en de rijstrook van de weg waarop de bus rijdt
+  for (let i = 0; i < L.n; i++) { const k = idxAt(L.x[i], L.z[i]); laneArr[i] = lane[k]; if (kind === 'city' || GCm.inRegion(L.x[i], L.z[i])) { L.y[i] = ys[k]; continue; } const q = roadNear(L.x[i], L.z[i], 12); L.y[i] = q ? q.y - 1 : ys[k]; if (q) laneArr[i] = q.R.kind === 'A' ? 5.5 : q.R.hw / 2; } // precies het wegdek en de rijstrook van de weg waarop de bus rijdt
   L.track = undefined; L.trackAt = (s) => laneArr[L.idx(s)];
   L.findStations();
   for (const st of L.stations) st.y = Math.round(L.at(st.s).y);
@@ -1719,12 +1725,44 @@ function cityRun(bx, z0, z1) {
   return best;
 }
 export function _cityBusRun(bx, z0, z1) { return cityRun(bx, z0, z1); }
+// 18.1: streekbussen vanuit Munkbay vertrekken aan een eigen perron van het busstation in Grand Central (straatniveau,
+// westkant): over de busbaan in de hal naar het zuiden, dan over de straat ten zuiden van het station naar hun route
+let TRAM_NEAR_ = null; const TRAM_NEAR = { *[Symbol.iterator]() { TRAM_NEAR_ ||= LINES.filter(L => L.tram); yield* TRAM_NEAR_; } };
+export const GC_BUS_BAY = { X10: 1, R31: 2, R32: 3 };
+const GC_PAVE = new Map(); // busbaan buiten het station: cel van 8 m -> punten [x, z, y]
+function gcBusPave(x, z, col, t) {
+  const l = GC_PAVE.get(Math.floor(x / 8) + ',' + Math.floor(z / 8)); if (!l) return t;
+  for (const [px, pz, py] of l) if (Math.abs(x - px) <= 4.5 && Math.abs(z - pz) <= 4.5) {
+    for (let y = Math.max(1, py - 3); y < py; y++) if (!col[y]) col[y] = B.STONE;
+    col[py] = B.ASPHALT; for (let y = py + 1; y <= Math.max(t, py + 6); y++) col[y] = 0; treeKind = 0; return py;
+  }
+  return t;
+}
+function gcBusLeadIn(b, r, stops) {
+  const bay = GC_BUS_BAY[b.id]; if (!bay || stops[0].name !== 'Munkbay Busstation' || !GCm.inRegion(r.pts[stops[0].i][0], r.pts[stops[0].i][1])) return;
+  // laatste routepunt in het stationsgebied (binnen de eerste 3 km), daarna sluit de busbaan aan
+  let j = -1; for (let i = stops[0].i, d = 0; i < r.pts.length && d < 3000; i++) { if (GCm.inRegion(r.pts[i][0], r.pts[i][1])) j = i; if (i > 0) d += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]); }
+  j++; if (j <= 0 || j >= r.pts.length) return;
+  const g = gridFor(MUNK), zS = g.oz + Math.floor((GCm.REGION.z0 - 8 - g.oz) / g.B) * g.B + 6; // straat ten zuiden van het station
+  const B0 = GCm.BAYS[bay - 1], xL = GCm.CX + (GCm.BUS.lane[0] + GCm.BUS.lane[1]) / 2, zB = GCm.CZ + (B0.o0 + B0.o1) / 2, xE = r.pts[j][0];
+  const pts = [], ys = [], lane = [], gy = (x, z) => Math.round(G + natural(x, z)), z0 = GCm.CZ + GCm.SB.o0 - 2;
+  for (let z = zB; z > z0; z -= 4) { pts.push([xL, z]); ys.push(GCm.GL); lane.push(2); }
+  for (let z = z0; z > zS; z -= 4) { pts.push([xL, z]); ys.push(Math.max(gy(xL, z), Math.round(GCm.GL - (z0 - z) / 6))); lane.push(2); }
+  const sx = Math.sign(xE - xL) || 1; for (let x = xL; sx * (xE - x) > 4; x += 4 * sx) { pts.push([x, zS]); ys.push(gy(x, zS)); lane.push(2); }
+  const zE = r.pts[j][1]; for (let z = zS, sz = Math.sign(zE - zS) || 1; sz * (zE - z) > 4; z += 4 * sz) { pts.push([xE, z]); ys.push(gy(xE, z)); lane.push(2); }
+  for (let k = 0; k < pts.length; k++) if (!GCm.inStation(pts[k][0], pts[k][1])) for (const dx of [-8, 0, 8]) for (const dz of [-8, 0, 8]) { const key = Math.floor((pts[k][0] + dx) / 8) + ',' + Math.floor((pts[k][1] + dz) / 8); let l = GC_PAVE.get(key); if (!l) GC_PAVE.set(key, l = []); l.push([pts[k][0], pts[k][1], ys[k]]); }
+  const n0 = pts.length;
+  r.pts.splice(0, j, ...pts); r.ys.splice(0, j, ...ys); r.lane.splice(0, j, ...lane);
+  stops[0] = { ...stops[0], name: 'Munkbay Grand Central Busstation', i: 0, s: 0, x: xL, z: zB, named: true, len: 30 };
+  const d = j - n0; for (let k = 1; k < stops.length; k++) stops[k] = { ...stops[k], i: stops[k].i - d };
+}
 export const BUS_LINES = (() => {
   const out = [];
   for (const b of BUS_REGIONAL) {
     const r = roadPath(b.from, b.to, b.kind); if (!r) continue;
     const stops = stopsAlong(r.pts, 900);
     if (stops.length < 2) continue;
+    gcBusLeadIn(b, r, stops);
     // begin en einde: precies aan de eerste en laatste halte
     const i0 = stops[0].i, i1 = stops[stops.length - 1].i;
     const pts = r.pts.slice(Math.max(0, i0 - 3), i1 + 4), ys = r.ys.slice(Math.max(0, i0 - 3), i1 + 4), lane = r.lane.slice(Math.max(0, i0 - 3), i1 + 4);

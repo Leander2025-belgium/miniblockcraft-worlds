@@ -20,7 +20,7 @@ for (const L of LINES) if (L.tram) for (let s = 10; s < L.len - 10; s += 20) for
   out.tramN++;
   let bad = !TRAMBED.has(c[by]) ? `blok ${c[by]} op het spoor` : '';
   for (let y = by + 1; y <= by + 5 && !bad; y++) if (c[y] && c[y] !== B.LAMP) bad = `blok ${c[y]} boven het spoor`;
-  if (bad) { out.tram++; if (fails.length < 40) fails.push(`${L.id} bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}): ${bad}`); }
+  if (bad) { out.tram++; if (fails.length < 80) fails.push(`${L.id} bij s=${Math.round(s)} (${Math.round(x)},${Math.round(z)}): ${bad}`); }
 }
 // kruisingen weg × spoor: overweg = wegdek op spoorhoogte en vrij; brug = wegdek hoog genoeg boven het spoor; onder = wegdek onder het viaduct, vrije doorrit
 out.xN = 0; out.xBad = 0; const xt = {};

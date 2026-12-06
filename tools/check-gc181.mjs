@@ -28,6 +28,20 @@ for (const I of GC.ISLANDS) { const z = Math.floor((I.o0 + I.o1) / 2 + GC.CZ);
   for (const sx of [GC.CX - 70, GC.CX + 70]) { let ok = true; for (let u = 0; u <= GC.LIFT; u++) { const x = sx - 7 + u, fy = GC.GL + 1 + u; if (!at(x, fy, z) || at(x, fy + 1, z) || at(x, fy + 2, z)) ok = false; } if (ok) stairs++; } }
 out.liften = lifts; out.trappen = stairs;
 if (lifts !== 30) bad(`liften ${lifts}/30`); if (stairs !== 30) bad(`trappen ${stairs}/30`);
+// fase 2b: straatniveau en metrohal
+{ const GL = GC.GL; let bays = 0, tram = 0, metro = 0, shops = 0, lane = 0;
+  for (const b of GC.BAYS) { const z = Math.round(GC.CZ + (b.o0 + b.o1) / 2); const x = GC.CX + GC.BUS.lane[1] + 3; if (at(x, GL + 3, z) === B.DEPARTURE_BOARD || at(x, GL + 1, z) === B.TILE) bays++; }
+  for (let o = GC.O_MIN; o < GC.O_MAX; o += 7) { const x = GC.CX + (GC.BUS.lane[0] + GC.BUS.lane[1]) / 2; if (at(x, GL, Math.round(GC.CZ + o)) === B.ASPHALT || at(x, GL, Math.round(GC.CZ + o)) === B.LINE_WHITE) if (!at(x, GL + 1, Math.round(GC.CZ + o)) && !at(x, GL + 4, Math.round(GC.CZ + o))) lane++; }
+  for (const t of GC.TRAM_TRACKS) { let ok = 0; for (const o of [-80, 0, 80]) { const x = Math.round(GC.CX + t.xr), z = Math.round(GC.CZ + o); if ([B.METAL, B.COBBLE].includes(at(x, GL, z)) && !at(x, GL + 1, z) && !at(x, GL + 4, z)) ok++; } if (ok === 3) tram++; }
+  for (const t of GC.METRO_TRACKS) { let ok = 0; for (const xr of [-100, 40, 120]) { const x = GC.CX + xr, z = Math.round(GC.CZ + t.o); if (at(x, GC.METRO.y - 1, z) && !at(x, GC.METRO.y, z) && !at(x, GC.METRO.y + 3, z)) ok++; } if (ok === 3) metro++; }
+  for (const side of [-1, 1]) for (let u = 0; u < (GC.SHOPS.xr1 - GC.SHOPS.xr0) / GC.SHOPS.unit; u++) { const x = GC.CX + GC.SHOPS.xr0 + u * GC.SHOPS.unit + 6, z = side < 0 ? GC.CZ + GC.SB.o0 + 4 : GC.CZ + GC.SB.o1 - 4; if (at(x, GL, z) === B.PLANKS) shops++; }
+  // metrotrap: van de hal (GL) per trede omlaag tot het metroperron
+  let stairs = 0; for (const m of GC.METRO.mids) { const z = Math.round(GC.CZ + m); let ok = true; for (let u = 0; u < 6; u++) { const fy = GL - 1 - u; if (!at(GC.CX + u, fy, z) || at(GC.CX + u, fy + 1, z) || at(GC.CX + u, fy + 2, z)) ok = false; } if (ok) stairs++; }
+  Object.assign(out, { busperrons: bays, busbaanVrij: lane, tramsporen: tram, metrosporen: metro, metrotrappen: stairs, winkels: shops });
+  if (bays !== 15) bad(`busperrons ${bays}/15`); if (tram !== 10) bad(`tramsporen ${tram}/10`); if (metro !== 10) bad(`metrosporen ${metro}/10`); if (stairs !== 5) bad(`metrotrappen ${stairs}/5`); if (shops < 40) bad('winkels ' + shops);
+  const A = await import('../js/greenisland.js'); const gcBus = A.BUS_LINES.filter(L => L.stations[0] && L.stations[0].name === 'Munkbay Grand Central Busstation').map(L => L.id);
+  out.bussenVanafGC = gcBus; if (gcBus.length < 3) bad('streekbussen niet aan Grand Central: ' + gcBus.join(','));
+}
 // 1: rijwegen
 const LINES = NET.LINES.filter(GC.isGCLine), Y = GC.yardIndex(LINES);
 let maxJump = 0, minR = 1e9; const served = new Set();

@@ -2,7 +2,9 @@
 // met 6 lijnen op straatniveau). Coördinaten in meters (blokken); o = z - CZ (zijdelings), x = langs de sporen (oost).
 //   +1  Y        30 perronsporen aan 15 eilandperrons (420 m), glazen overkapping, bovenleiding, vertrekborden,
 //                trappen, roltrappen en liften naar de stationshal; wisselstraten aan beide kanten (380 m)
-//    0  GL       stationshal / reizigersvloer onder het spoordek (fase 2b: tram, bus en hal)
+//    0  GL       stationshal onder het spoordek: busstation (15 perrons, west), tramstation (10 sporen, oost),
+//                winkelgalerij langs beide lange gevels
+//   -1  GL-6     metrohal: 10 metrosporen aan 5 eilandperrons, trappen en roltrappen naar de hal
 // Elke perronspoor hoort bij een lijn en een richting (ASSIGN); een trein volgt in de wisselstraat een cosinusboog van
 // het doorgaande spoor van zijn lijn naar zijn perronspoor. Dezelfde functie (routeRel) wordt gebruikt voor de rijdende
 // treinen (rail.js), de getekende rails (tilePaths), de bovenleiding (railinfra.js), de blokken in de tegels en de
@@ -31,7 +33,7 @@ export const O_MIN = TRACKS[0].o, O_MAX = TRACKS[29].o;
 
 // lijnen door het station: as (o), aan welke kant ze aansluiten (W/E/beide) en de rijrichting langs s (oost = +1)
 export const LINES_GC = {
-  ICEF: { axis: -60, side: 'E', tx: 1 }, AX1: { axis: -45, side: 'W', tx: -1 }, ICEA: { axis: -30, side: 'E', tx: 1 },
+  ICEF: { axis: -60, side: 'E', tx: 1, overTram: true }, AX1: { axis: -45, side: 'W', tx: -1 }, ICEA: { axis: -30, side: 'E', tx: 1 },
   IC1: { axis: -15, side: 'WE', tx: 1 }, S1: { axis: 0, side: 'WE', tx: 1 }, IC2: { axis: 15, side: 'W', tx: -1 },
 };
 // sporentoewijzing: dienst → spoor (kopspoor: beide richtingen) of { 1: spoor richting +s, -1: spoor richting -s }.
@@ -161,7 +163,7 @@ export function stationColumn(x, z, col) {
   const inPlat = x >= PX0 && x <= PX1;
   // pijlers onder het dek: in de tussenstrook tussen twee eilandparen, om de 24 m
   const gap = !I && !tk && o > O_MIN && o < O_MAX;
-  const pier = gap && Math.abs(((x - CX) % 24 + 24) % 24 - 12) < 1;
+  const pier = gap && Math.abs(((x - CX) % 24 + 24) % 24 - 12) < 1 && !lowerRoad(x - CX, o);
   if (pier) for (let y = GL + 1; y < Y - 2; y++) col[y] = B.CONCRETE;
   // dek
   let open = false; // trapgat
@@ -205,8 +207,10 @@ export function stationColumn(x, z, col) {
     col[rf] = ((Math.round(x) % 18) === 0 || Math.round(o) % 19 === 0) ? B.METAL : B.GLASS; t = Math.max(t, rf);
   }
   // gevel van de perronhal: glas op de korte kanten boven het dek (met openingen voor de sporen), beton beneden
-  if (edgeO) { for (let y = GL + 1; y <= Y + 14; y++) col[y] = y < Y - 2 ? ((Math.round(x) % 12 < 2) ? B.CONCRETE : (y < GL + 4 && Math.round(x) % 24 > 8 && Math.round(x) % 24 < 16 ? 0 : B.GLASS)) : B.GLASS; t = Math.max(t, Y + 14); }
+  if (edgeO) { const gate = lowerRoad(x - CX, o); for (let y = GL + 1; y <= Y + 14; y++) col[y] = gate && y < Y - 3 ? 0 : y < Y - 2 ? ((Math.round(x) % 12 < 2) ? B.CONCRETE : (y < GL + 4 && Math.round(x) % 24 > 8 && Math.round(x) % 24 < 16 ? 0 : B.GLASS)) : B.GLASS; t = Math.max(t, Y + 14); }
   if (edgeX && !tk) { for (let y = GL + 1; y <= Y + 14; y++) if (y >= Y + 1 || Math.round(o) % 19 < 3) col[y] = y < Y - 2 ? B.CONCRETE : B.GLASS; t = Math.max(t, Y + 14); }
+  t = Math.max(t, lowerColumn(x, o, col, open));
+  if (edgeO && lowerRoad(x - CX, o)) col[GL] = TRAM_TRACKS.some(q => Math.abs(x - CX - q.xr) < 1.6) ? B.COBBLE : B.ASPHALT;
   // verlichting van de hal (straatniveau): lampen onder het dek
   if (!open && !pier && col[Y - 3] === 0 && Math.round(x) % 8 === 0 && Math.round(o) % 8 === 0) col[Y - 3] = B.LAMP;
   return t;
@@ -242,3 +246,94 @@ export function paxLanes(L) {
   return [...ks].map(k => laneOf(L.id, k));
 }
 export function paxDoor(L, dir, sv) { const k = trackFor(sv, L.id, dir); return k ? laneOf(L.id, k) : null; }
+
+// ---------- 18.1 fase 2b: straatniveau (bus, tram, winkels) en metrohal ----------
+// x-banden (xr = x - CX): bus -208..-160, hal -150..150 (trappen/liften van de perrons), tram 160..208
+export const BUS = { xr0: -208, xr1: -160, lane: [-207, -193], bays: 15 };
+export const TRAM = { xr0: 161, xr1: 208, tracks: 10 };
+export const METRO = { y: GL - 6, tracks: 10, xr0: -140, xr1: 140, mids: [-100, -50, 0, 50, 100] }; // perronvloer op y, sporen een blok lager
+export const SHOPS = { xr0: -140, xr1: 140, unit: 12 };
+const BAY_O0 = O_MIN - 4, BAY_W = (O_MAX - O_MIN + 8) / BUS.bays;
+export const BAYS = Array.from({ length: BUS.bays }, (_, i) => ({ n: i + 1, o0: BAY_O0 + i * BAY_W, o1: BAY_O0 + (i + 1) * BAY_W }));
+export const TRAM_TRACKS = Array.from({ length: TRAM.tracks }, (_, i) => ({ n: i + 1, xr: TRAM.xr0 + Math.floor(i / 2) * 9.4 + (i % 2 ? 7.8 : 1.6) }));
+export const METRO_TRACKS = METRO.mids.flatMap((m, j) => [{ n: 2 * j + 1, o: m - 4 }, { n: 2 * j + 2, o: m + 4 }]);
+const lowerRoad = (xr, o) => (xr >= BUS.lane[0] && xr <= BUS.lane[1]) || TRAM_TRACKS.some(t => Math.abs(xr - t.xr) < 1.6);
+export function lowerColumn(x, o, col, open) {
+  const xr = x - CX; let t = GL;
+  const set = (y, b) => { col[y] = b; if (y > t) t = y; };
+  const inner = o > SB.o0 + 1 && o < SB.o1 - 1;
+  // busstation: rijbaan langs de westgevel, perrons met abri, bord en bank (zaagtand: elke halte zijn eigen vak)
+  if (xr >= BUS.xr0 && xr <= BUS.xr1 && inner) {
+    if (xr >= BUS.lane[0] && xr <= BUS.lane[1]) { col[GL] = Math.abs(xr - (BUS.lane[0] + BUS.lane[1]) / 2) < 0.5 && Math.round(o) % 6 < 3 ? B.LINE_WHITE : B.ASPHALT; for (let y = GL + 1; y < Y - 2; y++) col[y] = 0; return t; }
+    const bay = BAYS.find(b => o >= b.o0 && o < b.o1);
+    if (bay && xr > BUS.lane[1] && xr <= BUS.lane[1] + 6) {
+      const d = o - bay.o0;
+      set(GL + 1, xr < BUS.lane[1] + 1 ? B.LINE_YELLOW : B.TILE);
+      if (d < 0.8) for (let y = GL + 2; y <= GL + 4; y++) set(y, B.GLASS); // scheiding tussen de perrons
+      if (xr > BUS.lane[1] + 4) set(GL + 5, B.GLASS); else if (xr > BUS.lane[1] + 1) set(GL + 5, B.GLASS);
+      if (Math.abs(d - BAY_W / 2) < 0.6 && Math.abs(xr - (BUS.lane[1] + 3)) < 0.6) { set(GL + 2, B.POST); set(GL + 3, B.DEPARTURE_BOARD); }
+      else if (Math.abs(d - BAY_W / 2 - 3) < 0.6 && Math.abs(xr - (BUS.lane[1] + 5)) < 0.6) set(GL + 2, B.BENCH);
+      else if (Math.abs(d - 2) < 0.6 && Math.abs(xr - (BUS.lane[1] + 4)) < 0.6) { set(GL + 2, B.SIGN); set(GL + 3, B.SIGN); }
+      return t;
+    }
+    return t;
+  }
+  // tramstation: 10 kopsporen (noord-zuid, in de vloer) aan 5 eilandperrons
+  if (xr >= TRAM.xr0 && xr <= TRAM.xr1 && inner) {
+    const tk = TRAM_TRACKS.find(q => Math.abs(xr - q.xr) < 1.6);
+    if (tk) { const d = Math.abs(xr - tk.xr); col[GL] = Math.abs(d - 0.72) < 0.3 ? B.METAL : B.COBBLE; for (let y = GL + 1; y < Y - 2; y++) col[y] = 0;
+      if (o < O_MIN + 2) { set(GL + 1, B.PAINT_RED); } // stootjuk aan het zuideinde
+      return t; }
+    const pair = Math.floor((xr - TRAM.xr0) / 9.4), px = xr - TRAM.xr0 - pair * 9.4;
+    if (pair >= 0 && pair < 5 && px > 3.2 && px < 6.2 && o > O_MIN + 2 && o < O_MAX - 2) {
+      const e = Math.min(px - 3.2, 6.2 - px);
+      set(GL + 1, e < 0.6 ? B.LINE_YELLOW : B.TILE);
+      const oi = Math.round(o);
+      if (Math.abs(px - 4.7) < 0.6 && ((oi % 40) + 40) % 40 === 0) { set(GL + 2, B.POST); set(GL + 3, B.DEPARTURE_BOARD); }
+      else if (Math.abs(px - 4.7) < 0.6 && ((oi % 40) + 40) % 40 === 20) set(GL + 2, B.BENCH);
+      else if (Math.abs(px - 4.7) < 0.6 && ((oi % 40) + 40) % 40 === 10) set(GL + 2, B.TICKET);
+      if (e > 0.6 && ((oi % 40) + 40) % 40 < 12) set(GL + 5, B.GLASS); // abri
+    }
+    return t;
+  }
+  // winkelgalerij: winkels van 12 m langs beide lange gevels (diepte 6 m), glazen pui met deur, uithangbord, inrichting
+  if (xr >= SHOPS.xr0 && xr <= SHOPS.xr1 && !open) {
+    const dIn = o < 0 ? o - SB.o0 : SB.o1 - o; // afstand tot de gevel
+    if (dIn > 1 && dIn <= 8) {
+      const u = Math.floor((xr - SHOPS.xr0) / SHOPS.unit), ux = xr - SHOPS.xr0 - u * SHOPS.unit, kinds = [B.FOOD_SHELF, B.TECH_SHELF, B.TOY_SHELF, B.PERFUME_SHELF, B.SHOE_SHELF, B.BOOKSHELF, B.SHELF];
+      const kind = kinds[(u + (o < 0 ? 3 : 0)) % kinds.length];
+      if (ux < 0.6) { for (let y = GL + 1; y <= GL + 5; y++) set(y, B.PANEL_WHITE); return t; } // tussenmuur
+      if (dIn > 7.4) { // pui
+        const door = Math.abs(ux - 6) < 1.5;
+        for (let y = GL + 1; y <= GL + 5; y++) if (!(door && y <= GL + 3)) set(y, y === GL + 5 ? (u % 3 === 0 ? B.AWNING_RED : u % 3 === 1 ? B.AWNING_BLUE : B.SIGN) : B.GLASS);
+        return t;
+      }
+      col[GL] = B.PLANKS; set(GL + 6, B.PANEL_WHITE); // eigen plafond
+      if (dIn < 2.2 && ux > 1 && ux < 11) { set(GL + 1, kind); set(GL + 2, kind); }
+      else if (Math.abs(dIn - 5) < 0.6 && Math.abs(ux - 3) < 0.6) { set(GL + 1, B.COUNTER); set(GL + 2, B.CASH_REGISTER); }
+      else if (Math.abs(dIn - 4.5) < 0.6 && ux > 6 && ux < 10) set(GL + 1, kind);
+      else if (Math.abs(dIn - 3.5) < 0.6 && Math.abs(ux - 3) < 0.6) set(GL + 5, B.LAMP);
+      return t;
+    }
+  }
+  // metrohal (-1): onder het middendeel; 5 eilandperrons met elk twee sporen (oost-west), trap met roltrap naar de hal
+  if (xr >= METRO.xr0 - 4 && xr <= METRO.xr1 + 4 && o > -128 && o < 128) {
+    const my = METRO.y, wall = xr < METRO.xr0 - 2 || xr > METRO.xr1 + 2 || o < -126 || o > 126;
+    for (let y = my - 3; y < GL; y++) col[y] = B.CONCRETE;
+    if (wall) return t;
+    for (let y = my + 1; y < GL - 1; y++) col[y] = 0; col[GL - 1] = B.CONCRETE;
+    const mt = METRO_TRACKS.find(q => Math.abs(o - q.o) < 1.8), mid = METRO.mids.find(m => Math.abs(o - m) < 2.2);
+    if (mt) { col[my] = 0; col[my - 1] = Math.abs(Math.abs(o - mt.o) - 0.72) < 0.3 ? B.METAL : B.BALLAST; if (xr < METRO.xr0 + 1 || xr > METRO.xr1 - 1) col[my] = B.PAINT_RED; }
+    else if (mid !== undefined) {
+      const e = 2.2 - Math.abs(o - mid); col[my] = e < 0.6 ? B.LINE_YELLOW : B.TILE;
+      // trap met roltrap (6 treden) van de hal naar het perron, aan het oosteinde van het midden
+      const u = Math.floor(xr); if (u >= 0 && u < 6 && Math.abs(o - mid) <= 1.5) { const fy = GL - 1 - u; for (let y = fy + 1; y <= GL; y++) col[y] = 0; for (let y = my; y < fy; y++) col[y] = B.CONCRETE; col[fy] = o - mid > 0.5 ? B.ESCALATOR : B.TILE; }
+      else if (Math.abs(o - mid) < 0.6 && ((Math.round(xr) % 30) + 30) % 30 === 15) { col[my + 1] = B.POST; col[my + 2] = B.DEPARTURE_BOARD; }
+      else if (Math.abs(Math.abs(o - mid) - 1.4) < 0.4 && ((Math.round(xr) % 30) + 30) % 30 === 7) col[my + 1] = B.BENCH;
+    } else col[my] = B.TILE;
+    if (Math.round(xr) % 10 === 0 && Math.round(o) % 10 === 0 && !col[GL - 2]) col[GL - 2] = B.LAMP;
+    // trapgat in de hal: borstwering
+    if (mid !== undefined && xr >= -1 && xr < 7 && Math.abs(o - mid) > 1.5 && Math.abs(o - mid) <= 2.3) set(GL + 1, B.GLASS);
+  }
+  return t;
+}
