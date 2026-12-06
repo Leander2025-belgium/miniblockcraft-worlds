@@ -16,6 +16,8 @@ import { Smoke } from './smoke.js';
 // useNet(net) kiest het net van de wereld die gespeeld wordt.
 let NET = null, LINES = [], LINE = {}, STATIONS_ALL = [], TRACK = 2.5, trackOffset = () => 2.5, LIFTS = [], CROSSINGS = [], groundAt = () => 0, MW = 1, ML = 1, SERVICES = [];
 export let RUNS = [];
+// perronspoor van een rit in een station (18.1: Munkbay Grand Central per dienst en richting, anders het vaste spoor)
+export function platOf(run, name) { return NET && NET.platformOf ? NET.platformOf(run.sv, run.dir, name, run.pr && run.pr.L) : run.sv.platform?.[name] || 0; }
 export function netInfo() { return { LINES, STATIONS_ALL, trackOffset, JUNCTIONS }; }
 // ---------- wissels tussen lijnen ----------
 // Overloopwissels (js/crossover.js): verbindingssporen in een S-bocht tussen twee evenwijdige lijnen. Zelf besturen:
@@ -53,7 +55,9 @@ const CAUSES = ['drukte bij het in- en uitstappen', 'wachten op een aansluiting'
 function rideHash(a, b, c) { let h = (Math.imul(a, 374761393) + Math.imul(b, 668265263) + Math.imul(c, 1442695041)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
 const svNum = (id) => { let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; };
 // vertraging in seconden van rit k (enkelsporige lijnen en internationale treinen rijden altijd op tijd)
+let noDelays = false; export function _noDelays(v) { noDelays = !!v; } // controles: de geplande dienstregeling
 export function delayOf(r, k) {
+  if (noDelays) return 0;
   if (r.pr.L.single || r.sv.international) return 0;
   const day = Math.floor((Date.now() / 1000 - new Date().getTimezoneOffset() * 60) / P);
   const u = rideHash(svNum(r.sv.id), r.dir * 1000 + k, day);
@@ -280,17 +284,28 @@ function blockKey(L, s, dir) {
   }
   return `${L.id}:${dir}:${Math.floor(s / 400)}`;
 }
+const GCP = {};
 function occupancy(pr) {
   const occ = new Map(), L = pr.L, dir = pr.dir;
   const pre = 120, post = 60; // al aan het perron voor vertrek, nog even blijven staan na aankomst
   for (let i = 0; i < pr.xs.length; i++) {
     const t = pr.ts[i], x = pr.xs[i];
-    for (const xx of [x, Math.max(0, x - pr.len)]) {
+    // 18.1: in de wisselstraat van Grand Central ook het midden van de trein (een lange trein ligt over meerdere vakken)
+    const xs = [x, Math.max(0, x - pr.len)];
+    if (NET && NET.gcBlocks && i % 3 === 0) { const p0 = (L.route || L).at(pr.s0 + dir * x, GCP); if (Math.abs(p0.x - 130500) < 1400 && Math.abs(p0.z - 27500) < 400) for (let f = 16; f < pr.len; f += 16) xs.push(Math.max(0, x - f)); }
+    for (const xx of xs) {
       // doorgaande route over een wissel: de blokken van de echte sporen en de wissel zelf (js/railroute.js)
-      const keys = L.route ? L.route.blocks(pr.s0 + dir * xx, blockKey) : [blockKey(L, pr.s0 + dir * xx, dir)];
+      const keys = L.route ? [...L.route.blocks(pr.s0 + dir * xx, blockKey)] : [blockKey(L, pr.s0 + dir * xx, dir)];
+      // 18.1: rijwegvergrendeling in Munkbay Grand Central (perronspoor en de vakken van de wisselstraat)
+      if (NET && NET.gcBlocks) { let LL = L, ss = pr.s0 + dir * xx, dd = dir;
+        if (L.route) { const m = L.route.locate(ss); if (m.L) { LL = m.L; ss = m.s; dd = m.dir * dir; } else LL = null; }
+        const g = LL ? NET.gcBlocks(LL, LL.at(ss, GCP), dd, L.route ? null : pr.sv) : null; if (g) keys.push(...g); }
       for (const k of keys) {
         let o = occ.get(k); if (!o) occ.set(k, o = [1e9, -1e9]);
-        o[0] = Math.min(o[0], i === 0 ? -pre : t - 15); o[1] = Math.max(o[1], i === pr.xs.length - 1 ? t + post : t + 25);
+        // 18.1: extra diensten (canon: false) komen pas aan het eindperron als een vaste trein daar weg is (alleen bij een remise:
+        // die trein wacht er soms nog op zijn rangeerrit)
+        const last = i === pr.xs.length - 1 && pr.sv && pr.sv.canon === false && xx === x && !k.startsWith('GC:') && pr.last && (NET.depots || []).some(D => D.L === L && D.st && D.st.name === pr.last.name);
+        o[0] = Math.min(o[0], i === 0 ? -pre : t - (last ? 900 : 15)); o[1] = Math.max(o[1], i === pr.xs.length - 1 ? t + post : t + 25);
       }
     }
   }
@@ -538,8 +553,13 @@ export class AlpRail {
     this.group = new THREE.Group(); game.scene.add(this.group);
     this.shells = new TrainShells(game.scene); // gladde buitenkant (van buiten), het blokinterieur aan boord
     this.infra = new RailInfra(game.scene, LINES, trackOffset, TRACK); // bovenleiding, seinpalen, wissels
+    if (NET.grandCentral) { const M = NET.grandCentral; this.infra.gc = { M, routes: M.yardIndex(LINES.filter(M.isGCLine)).routes }; }
     this.infra.setJunctions(JUNCTIONS);
     this.pax = new Passengers(game.scene, trackOffset, TRACK); // reizigers op de perrons
+    if (NET.grandCentral) { const M = NET.grandCentral; // 18.1: wachten en instappen aan het eigen perronspoor in Munkbay Grand Central
+      this.pax.lanes = (L, st) => (st.central && M.isGCLine(L) ? M.paxLanes(L) : null);
+      this.pax.trainSide = (it) => { if (!it.sv || !M.isGCLine(it.L)) return null; const st = it.L.stationAt(it.s); return st && st.central ? M.paxDoor(it.L, it.dir, it.sv) : null; };
+    }
     { const w = game.world; this.pax.free = (x, y, z) => !IS_SOLID[w.get(x, y, z)] && !IS_SOLID[w.get(x, y + 1, z)] && !!IS_SOLID[w.get(x, y - 1, z)]; }
     this.designs = new Map(); this.trains = new Map(); this.t = 0;
     this.tmpV = new THREE.Vector3(); this.tmpW = new THREE.Vector3();
@@ -666,12 +686,14 @@ export class AlpRail {
       }
     }
     LL.at(sx, out);
-    const o = LL.connector ? 0 : trackOffset(LL, sx) * d;
+    let o = LL.connector ? 0 : NET && NET.trackShift ? NET.trackShift(LL, out, d, this._sv) : null; // 18.1: eigen perronspoor in Grand Central
+    if (o === null) o = trackOffset(LL, sx) * d;
     out.px = out.x - out.tz * o; out.pz = out.z + out.tx * o; out.ty = Math.atan2(out.tx * d, out.tz * d);
     return out;
   }
   place(tr, L, sHead, dir, via) {
     const p = {}, q = {};
+    this._sv = tr.sv || (tr.run && tr.run.sv) || null;
     let off = 0;
     for (const c of tr.cars) {
       const sc = sHead - dir * (off + c.d.L / 2), sf = sc + dir * c.d.L / 2, sb = sc - dir * c.d.L / 2;
@@ -771,7 +793,7 @@ export class AlpRail {
         const mine = this.player && this.player.tr === tr, open = mine ? (this.player.doors && this.player.v < 0.1) : (tr.a ? !!doorsOpenAt(tr.a) : false);
         const doors = [];
         if (open) for (const c of tr.cars) for (const dz of c.d.doors) { const w = c.body.toWorld(tmpv.set(c.d.W / 2, 1, dz + 0.5), new THREE.Vector3()); const r = LL.near(Math.floor(w.x), Math.floor(w.z), 12); if (r) doors.push(r.s); }
-        list.push({ key: id, L: LL, dir: mine ? this.player.dir : loc ? loc.dir : tr.dir, s: mine ? this.player.s : loc ? loc.s : tr.s, open: open && doors.length > 0, doors, get alighted() { return tr.paxOut; }, set alighted(v) { tr.paxOut = v; } });
+        list.push({ key: id, sv: tr.sv, L: LL, dir: mine ? this.player.dir : loc ? loc.dir : tr.dir, s: mine ? this.player.s : loc ? loc.s : tr.s, open: open && doors.length > 0, doors, get alighted() { return tr.paxOut; }, set alighted(v) { tr.paxOut = v; } });
       }
       this.pax.update(dt, p, LINES, list, periodOf(railClock()));
       // stationsomroep: een trein staat klaar aan het perron waar de speler staat (niet aan boord)
@@ -1364,7 +1386,7 @@ export class AlpRail {
     for (const st of STATIONS_ALL) { const d = Math.hypot(st.x - t.x, st.z - t.z); if (d < bd) { bd = d; best = st; } }
     if (!best) return null;
     const now = railClock(), list = departures(best.name, now, 6);
-    const rows = list.map(d => `${hhmm(d.at)}${d.delay > 59 ? ' +' + Math.round(d.delay / 60) : ''} ${d.run.sv.name.split(' ')[0]} → ${d.dest}${d.run.sv.platform?.[best.name] ? ' (spoor ' + d.run.sv.platform[best.name] + ')' : ''}`);
+    const rows = list.map(d => `${hhmm(d.at)}${d.delay > 59 ? ' +' + Math.round(d.delay / 60) : ''} ${d.run.sv.name.split(' ')[0]} → ${d.dest}${platOf(d.run, best.name) ? ' (spoor ' + platOf(d.run, best.name) + ')' : ''}`);
     return `🚉 ${best.name} · vertrekken (${PERIOD_NAMES[periodOf(now)].toLowerCase()})\n${rows.join('\n') || 'Geen vertrekken meer vandaag'}\nM = OV-kaart, routekaart en reisplanner`;
   }
   // navigatie: pijl en afstand naar een station in de HUD
@@ -1448,7 +1470,7 @@ export class AlpRail {
       const st = STATIONS_ALL.find(q => q.name === this.sel);
       html += `<h3 style="margin:4px 0">🚉 ${esc(st.name)}</h3><div class="small muted">${st.lines.map(id => `<span style="color:${LINE[id].color}">■</span> ${esc(LINE[id].name)}`).join(' · ')}</div>`;
       html += '<table class="small" style="width:100%;margin-top:6px"><tr><th align="left">Vertrek</th><th align="left">Trein</th><th align="left">Naar</th><th align="left">Spoor</th></tr>';
-      for (const d of departures(st.name, now, 8)) html += `<tr><td>${hhmm(d.at)}${d.delay ? ` <b style="color:#f87171">+${Math.round(d.delay / 60)}</b>` : ''}</td><td><span style="color:${d.run.pr.L.color}">■</span> ${esc(d.run.sv.name)} <span class="muted">rit ${ritNr(d)}</span></td><td>${esc(d.dest)}</td><td>${d.run.sv.platform?.[st.name] ?? ''}</td></tr>`;
+      for (const d of departures(st.name, now, 8)) html += `<tr><td>${hhmm(d.at)}${d.delay ? ` <b style="color:#f87171">+${Math.round(d.delay / 60)}</b>` : ''}</td><td><span style="color:${d.run.pr.L.color}">■</span> ${esc(d.run.sv.name)} <span class="muted">rit ${ritNr(d)}</span></td><td>${esc(d.dest)}</td><td>${platOf(d.run, st.name) || ''}</td></tr>`;
       html += '</table>';
       if (here && here.name !== st.name) {
         const r = plan(here.name, st.name, now);
@@ -1476,7 +1498,7 @@ export class AlpRail {
 const MODE_ICON = (sv) => sv.bus ? '🚌' : /^M\d/.test(sv.line || sv.id) ? '🚇' : /^T\d|tram/i.test(sv.id + (sv.name || '')) ? '🚊' : '🚆';
 function legHtml(lg, esc) {
   if (lg.walk) return `<div class="small">${hhmm(lg.dep)} 🚶 Wandelen ${esc(lg.from)} → ${esc(lg.to)} · ${lg.m} m · ${Math.max(1, Math.round((lg.arr - lg.dep) / 60))} min</div>`;
-  const pl = lg.run.sv.platform?.[lg.from];
+  const pl = platOf(lg.run, lg.from);
   return `<div class="small">${hhmm(lg.dep)} ${MODE_ICON(lg.run.sv)} <span style="color:${lg.run.pr.L.color}">■</span> <b>${esc(lg.run.sv.name)}</b>${lg.delay >= 60 ? ` <span style="color:#fbbf24">+${Math.round(lg.delay / 60)} min</span>` : ''} ${esc(lg.from)}${pl ? ` (spoor ${pl})` : ''} → ${esc(lg.to)} · aankomst ${hhmm(lg.arr)} · ${Math.round((lg.arr - lg.dep) / 60)} min</div>`;
 }
 

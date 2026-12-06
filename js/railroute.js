@@ -36,7 +36,10 @@ export class Route {
     const m = this.locate(s);
     if (m.X) return m.X.at(m.s, out);
     m.L.at(m.s, out);
-    const o = m.L.connector ? 0 : this.trackOffset(m.L, m.s); // rijrichting omgedraaid: raaklijn mee omdraaien
+    // 18.1: in Munkbay Grand Central rijdt ook een doorgaande trein over de wisselstraat naar zijn perronspoor
+    const sh = !m.L.connector && Route.gcShift ? Route.gcShift(m.L, out, m.dir) : null;
+    if (sh !== null) { out.x -= out.tz * sh; out.z += out.tx * sh; }
+    const o = m.L.connector || sh !== null ? 0 : this.trackOffset(m.L, m.s); // rijrichting omgedraaid: raaklijn mee omdraaien
     out.tx *= m.dir; out.tz *= m.dir; if (out.grade !== undefined) out.grade *= m.dir;
     out.x -= out.tz * o; out.z += out.tx * o; out.s = s;
     return out;

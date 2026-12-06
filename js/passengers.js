@@ -64,9 +64,12 @@ export class Passengers {
         S.t -= dt;
         if (S.t <= 0) {
           S.t = 4 + this.rnd() * 6;
-          for (const side of [1, -1]) {
-            const n = this.list.filter(p => p.st === st && p.L === L && p.side === side && p.state === 'wait').length;
-            if (n < want) for (let k = 0; k < 6; k++) { const s = st.s0 + 8 + this.rnd() * Math.max(1, st.s1 - st.s0 - 16), b = this.band(L, s, side), lat = b.a + this.rnd() * Math.max(0, b.b - b.a); if (this.okAt(L, s, side, lat)) { this.spawn(st, L, side, 'wait', s, lat); break; } }
+          // 18.1: in Munkbay Grand Central wacht men per perronspoor op het eiland van dat spoor (this.lanes, js/rail.js)
+          const lanes = (this.lanes && this.lanes(L, st)) || [{ side: 1 }, { side: -1 }];
+          for (const ln of lanes) {
+            const side = ln.side;
+            const n = this.list.filter(p => p.st === st && p.L === L && p.side === side && p.lane === ln.id && p.state === 'wait').length;
+            if (n < (ln.id ? Math.max(1, Math.round(want / 2)) : want)) for (let k = 0; k < 6; k++) { const s = st.s0 + 8 + this.rnd() * Math.max(1, st.s1 - st.s0 - 16), b = ln.a !== undefined ? ln : this.band(L, s, side), lat = b.a + this.rnd() * Math.max(0, b.b - b.a); if (this.okAt(L, s, side, lat)) { const pp = this.spawn(st, L, side, 'wait', s, lat); if (pp) pp.lane = ln.id; break; } }
           }
         }
       }
@@ -76,16 +79,18 @@ export class Passengers {
     for (const tr of trains) {
       if (!tr.open) continue;
       const S = [...this.stations.values()].find(S => S.L === tr.L && tr.s > S.st.s0 - 20 && tr.s < S.st.s1 + 20); if (!S) continue;
-      const side = Math.sign(this.trackOffset(tr.L, tr.s) * tr.dir) || 1, sides = this.trackOffset(tr.L, tr.s) ? [side] : [1, -1];
+      const ts = this.trainSide ? this.trainSide(tr) : null; // 18.1: eigen perronspoor (Grand Central)
+      const side = ts ? ts.side : Math.sign(this.trackOffset(tr.L, tr.s) * tr.dir) || 1, sides = ts ? [ts.side] : this.trackOffset(tr.L, tr.s) ? [side] : [1, -1];
+      const bandOf = (s2, sd) => ts ? { a: ts.a, b: ts.b } : this.band(tr.L, s2, sd);
       if (!tr.alighted) {
         tr.alighted = true;
         const n = Math.min(tr.doors.length * 2, 2 + Math.floor(this.rnd() * (WAIT_PER_PERIOD[period] ?? 4)));
-        for (let i = 0; i < n; i++) { const ds = tr.doors[i % tr.doors.length], sd = sides[i % sides.length], b = this.band(tr.L, ds, sd); if (b.none) continue; const p = this.spawn(S.st, tr.L, sd, 'out', ds, b.a); if (p) { const mid = (S.st.s0 + S.st.s1) / 2; p.ts = mid + (this.rnd() < 0.5 ? -1 : 1) * (8 + this.rnd() * 6); p.tlat = b.b - 0.3; this.stats.uitgestapt++; } }
+        for (let i = 0; i < n; i++) { const ds = tr.doors[i % tr.doors.length], sd = sides[i % sides.length], b = bandOf(ds, sd); if (b.none) continue; const p = this.spawn(S.st, tr.L, sd, 'out', ds, b.a); if (p) { p.lane = ts ? ts.id : undefined; const mid = (S.st.s0 + S.st.s1) / 2; p.ts = mid + (this.rnd() < 0.5 ? -1 : 1) * (8 + this.rnd() * 6); p.tlat = b.b - 0.3; this.stats.uitgestapt++; } }
       }
       for (const p of this.list) {
-        if (p.st !== S.st || p.L !== tr.L || p.state !== 'wait' || !sides.includes(p.side)) continue;
+        if (p.st !== S.st || p.L !== tr.L || p.state !== 'wait' || !sides.includes(p.side) || (ts && p.lane !== ts.id)) continue;
         let best = tr.doors[0]; for (const d of tr.doors) if (Math.abs(d - p.s) < Math.abs(best - p.s)) best = d;
-        p.state = 'board'; p.ts = best; p.tlat = this.band(tr.L, best, p.side).a; p.train = tr.key;
+        p.state = 'board'; p.ts = best; p.tlat = bandOf(best, p.side).a; p.train = tr.key;
       }
     }
     // wie naar een vertrokken trein liep, wacht weer

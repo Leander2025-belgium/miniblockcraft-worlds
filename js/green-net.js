@@ -6,6 +6,7 @@ import { rawHeight, coastDist } from './greenisland-terrain.js';
 import { LINE_PLAN, METRO_LINES, G, CENTRAL } from './greenisland-data.js';
 import { RAIL } from './greenisland-routes.js';
 import { TRAMS } from './greenisland-trams.js';
+import { Y as GC_Y, FLAT_W, FLAT_E, LINES_GC, nearYard as gcRegion } from './greenisland-gc.js';
 
 // grond voor het hellingsprofiel: onder zee diep (het spoor duikt in een tunnel), op land de echte grond
 // (internationale lijnen en de AX1 rijden onder de stad door: 'deep' meter onder de grond)
@@ -37,6 +38,7 @@ function build() {
     L.metro = !!plan.metro;
     L.international = plan.international || null;
     L.findStations();
+    for (const st of L.stations) if (st.central) { const e = LINES_GC[id] && LINES_GC[id].tx < 0; st.flat0 = e ? FLAT_E : FLAT_W; st.flat1 = (e ? FLAT_W : FLAT_E) + (LINES_GC[id] && LINES_GC[id].flatE || 0); } // 18.1: Grand Central op +1, vlak tot voorbij de wisselstraten
     lines.push(L);
   }
   // trams: rijden op straatniveau over de lanen (hoogte rechtstreeks van de straat, geen tunnels of viaducten)
@@ -51,7 +53,8 @@ function build() {
     trams.push(L);
   }
   // Munkbay Central ligt op straatniveau (ook voor de lijnen die daarna onder de stad duiken)
-  const levels = new Map([['Munkbay Central', Math.round(G + rawHeight(CENTRAL.x, CENTRAL.z) + 0.5)]]);
+  const levels = new Map([['Munkbay Central', GC_Y]]); // 18.1: Munkbay Grand Central ligt op +1 (13 m boven de straat)
+  void CENTRAL;
   for (const L of lines) L.profile(levels);
   for (const L of lines) L.buildGrid();
   const crossings = [];
@@ -63,6 +66,7 @@ function build() {
       const q = A.near(Bl.x[i], Bl.z[i], 6);
       if (!q) continue;
       if (A.stationAt(q.s) || Bl.stationAt(Bl.s[i])) continue;
+      if (gcRegion(Bl.x[i], Bl.z[i])) continue; // 18.1: in de wisselstraat van Grand Central gelijkvloers (rijwegvergrendeling)
       const dA = A.at(q.s), dB = Bl.at(Bl.s[i]);
       void dA; void dB; // ook bijna evenwijdige lijnen die over elkaar zouden lopen, worden gescheiden
       if (crossings.some(c => c.b === Bl && Math.abs(c.sb - Bl.s[i]) < 200)) continue;
@@ -70,6 +74,17 @@ function build() {
       crossings.push({ a: A, b: Bl, sa: q.s, sb: Bl.s[i], x: Bl.x[i], z: Bl.z[i], under });
     }
   }
+  const pre = new Set();
+  for (const T of trams) if (!T.grid) T.buildGrid();
+  for (const L of lines) if (LINES_GC[L.id] && LINES_GC[L.id].overTram) {
+    for (let s = 0; s < L.len; s += 8) { const p = L.at(s); let best = null;
+      for (const T of trams) { const q = T.near(Math.floor(p.x), Math.floor(p.z), 14); if (q && (!best || q.y > best.y)) best = q; }
+      if (best && !L.stationAt(s) && !gcRegion(p.x, p.z)) { L.anchors.push({ s, y: best.y + 11 }); pre.add(L); } }
+    // tussen twee kruisingen met de tramstraat niet tussendoor naar beneden (geen spoor op straathoogte door de stad)
+    const mine = L.anchors.filter(a => a.y > 0 && pre.has(L)).sort((a, b) => a.s - b.s);
+    for (let k = 1; k < mine.length; k++) if (mine[k].s - mine[k - 1].s > 8 && mine[k].s - mine[k - 1].s < 1600) for (let s = mine[k - 1].s + 8; s < mine[k].s; s += 8) L.anchors.push({ s, y: Math.max(mine[k - 1].y, mine[k].y) });
+  }
+  for (const L of pre) { L.profile(levels); L.buildGrid(); }
   // alleen bijsturen als de twee sporen niet al ver genoeg boven elkaar liggen
   // (treinen zijn 6 m hoog, met brugdek en marge: minstens 10,5 m tussen de twee sporen)
   const need = crossings.filter(c => Math.abs(c.a.at(c.sa).y - c.b.at(c.sb).y) < 10.5);
@@ -86,7 +101,9 @@ function build() {
       c.b.anchors.push({ s: sb, y: r.y + off });
     }
   }
-  const touched = new Set(need.map(c => c.b));
+  const touched = new Set([...need.map(c => c.b), ...pre]);
+  // 18.1: door het hogere Grand Central komt de ICE Frankfurt ten oosten van het station boven de grond waar hij op main
+  // al in een tunnel lag; waar hij de straat van tram T1 raakt, blijft hij als viaduct minstens 11 m boven de tram
   for (const L of touched) { L.profile(levels); L.buildGrid(); }
   for (const L of trams) L.buildGrid();
   return { lines: [...lines, ...trams], crossings, levels };

@@ -20,6 +20,8 @@ const checks = [
   ['Megatower Grand Central: 22/10/6 perronsporen bereikbaar, vrijprofiel, liften, winkels, hyperloopbuis', 'tools/check-grandcentral.mjs'],
   ['Megatower City: lanen, gaten, bruggen, sporen, determinisme', 'tools/check-megacity.mjs'],
   ['18.0 hybride renderer: Megatower Plaza volgt de voxels, verbergt alleen wat vervangen is, wereld ongewijzigd', 'tools/check-plaza18.mjs'],
+  ['18.1 Munkbay Grand Central: 30 sporen, rijwegen, sporentoewijzing, vergrendeling, borden, vaste diensten', 'tools/check-gc181.mjs'],
+  ['Munkbay 18.1: Mega Mall, hotels, galerijen, promenade, palmen, jachthaven, toerisme', 'tools/check-gi181-city.mjs'],
   ['Diepe ondergrond: geen achtergebleven rots in tunnels', 'tools/check-underground.mjs'],
   ['Tunnels Megatower City: vrijprofiel van de metro', 'tools/check-tunnels.mjs', ['megatower']],
   ['Tunnels Greenisland: vrijprofiel trein (4,06 m breed, dak 5,5 m)', 'tools/check-tunnels.mjs', ['greenisland', '--snel']],
