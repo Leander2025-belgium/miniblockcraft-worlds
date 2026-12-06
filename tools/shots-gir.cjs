@@ -1,0 +1,49 @@
+// 18.1: voor/na-screenshots Greenisland Mega Revolution. Gebruik: node tools/shots-gir.cjs <root> <uitmap> [wacht-ms]
+// Serveert <root> rechtstreeks van schijf via page.route (geen aparte server nodig). SwiftShader = software-rendering.
+const { chromium } = require('playwright');
+const fs = require('fs'), path = require('path');
+const THREE_PATH = path.join(__dirname, '../node_modules/three/build/three.module.js');
+const [root, out, wait] = process.argv.slice(2);
+const PI = Math.PI;
+const VIEWS = [
+  ['01-gc-perron', 130500, 69.6, 27440, PI, -0.08],
+  ['02-gc-lucht', 130500, 300, 26750, PI, -0.42],
+  ['03-busstation', 130300, 56.6, 27420, PI, -0.05],
+  ['04-tramstation', 130690, 56.6, 27420, PI, -0.05],
+  ['05-metrohal', 130500, 50.6, 27420, PI, -0.05],
+  ['06-mega-mall', 129800, 170, 27700, PI, -0.55],
+  ['07-promenade-marina', 136500, 45, 29950, PI, -0.3],
+  ['08-baaihotels', 136400, 120, 29500, 2.5, -0.22],
+];
+const TYPES = { js: 'application/javascript', mjs: 'application/javascript', html: 'text/html', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', wasm: 'application/wasm' };
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 }); const p = await ctx.newPage();
+  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  await ctx.route(/tile\.openstreetmap|nominatim|elevation|overpass/, r => r.abort());
+  await ctx.route('**/three.module.js', r => r.fulfill({ body: fs.readFileSync(THREE_PATH), contentType: 'application/javascript' }));
+  await ctx.route('http://site.local/**', r => {
+    let f = decodeURIComponent(new URL(r.request().url()).pathname); if (f.endsWith('/')) f += 'index.html';
+    const fp = f.endsWith('three.module.js') ? THREE_PATH : path.join(root, f);
+    if (!fs.existsSync(fp)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[fp.split('.').pop()] || 'application/octet-stream' });
+  });
+  await p.goto('http://site.local/#debug');
+  await p.evaluate(() => localStorage.setItem('blokstad-settings', JSON.stringify({ view: 160, lod: 1200, hour: 13, quality: 'normal', weather: 'clear', weatherSet: true })));
+  await p.reload();
+  await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play');
+  await p.waitForFunction(() => { const g = window.blokGame && window.blokGame(); return g && g.tiled && g.world.tileAt(g.player.pos.x, g.player.pos.z); }, null, { timeout: 180000 });
+  for (const [name, x, y, z, yaw, pitch] of VIEWS) {
+    await p.evaluate(([x, y, z, yaw, pitch]) => { const g = window.blokGame(), pl = g.player; pl.fly = true; pl.pos.set(x, y, z); pl.yaw = yaw; pl.pitch = pitch; g.tiled.aheadKey = null; g.updateTiles(true); g.touch = true; g.paused = false; document.querySelectorAll('.overlay, #overlay, #click-to-play, .modal').forEach(e => e.style.display = 'none'); }, [x, y, z, yaw, pitch]);
+    await p.waitForTimeout(5000);
+    await p.waitForFunction(() => { const g = window.blokGame(); return g.queue.length < 40; }, null, { timeout: +(wait || 150000), polling: 2000 }).catch(() => console.log(name, 'laden niet volledig'));
+    await p.evaluate(([x, y, z]) => { const pl = window.blokGame().player; pl.pos.set(x, y, z); document.querySelectorAll('.ov').forEach(e => e.style.display = 'none'); }, [x, y, z]);
+    await p.waitForTimeout(500);
+    await p.screenshot({ path: path.join(out, name + '.png'), timeout: 180000 });
+    await p.evaluate(() => document.querySelectorAll('.ov').forEach(e => e.style.display = ''));
+    console.log(name, 'ok');
+  }
+  console.log('fouten:', errs.length ? errs.join(' | ') : 'geen');
+  await b.close();
+})();

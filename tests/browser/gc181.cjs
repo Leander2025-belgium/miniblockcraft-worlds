@@ -16,7 +16,14 @@ const SHOTS = process.env.SHOTS || null;
   p.on('console', m => { if (m.type() === 'error' && /Shader|WebGLProgram|TypeError|ReferenceError/i.test(m.text())) errs.push(m.text().slice(0, 300)); });
   await p.route('**/three.module.js', r => r.fulfill({ body: fs.readFileSync(THREE_PATH), contentType: 'application/javascript' }));
   await p.route(/tile\.openstreetmap|nominatim|elevation|overpass/, r => r.abort());
-  await p.goto((process.env.BASE || 'http://localhost:8765/') + '#debug');
+  // SITE_ROOT=<map>: serveer de bestanden rechtstreeks van schijf (geen server nodig)
+  if (process.env.SITE_ROOT) await p.context().route('http://site.local/**', r => {
+    let f = decodeURIComponent(new URL(r.request().url()).pathname); if (f.endsWith('/')) f += 'index.html';
+    const fp = require('path').join(process.env.SITE_ROOT, f);
+    if (!fs.existsSync(fp)) return r.fulfill({ status: 404, body: '' });
+    r.fulfill({ body: fs.readFileSync(fp), contentType: ({ js: 'application/javascript', mjs: 'application/javascript', html: 'text/html', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml' })[fp.split('.').pop()] || 'application/octet-stream' });
+  });
+  await p.goto((process.env.SITE_ROOT ? 'http://site.local/' : process.env.BASE || 'http://localhost:8765/') + '#debug');
   await p.evaluate(() => localStorage.setItem('blokstad-settings', JSON.stringify({ quality: 'normal', shadows: true, view: 96, lod: 900, hour: 14, cycle: false, weather: 'clear', weatherSet: true })));
   await p.reload();
   await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play');
