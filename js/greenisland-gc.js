@@ -251,6 +251,7 @@ export function paxDoor(L, dir, sv) { const k = trackFor(sv, L.id, dir); return 
 // x-banden (xr = x - CX): bus -208..-160, hal -150..150 (trappen/liften van de perrons), tram 160..208
 export const BUS = { xr0: -208, xr1: -160, lane: [-207, -193], bays: 15 };
 export const TRAM = { xr0: 161, xr1: 208, tracks: 10 };
+export const TRAM_FAN_O = O_MAX - 75; // 18.2: noordelijk deel van het tramstation: wisselwaaier naar de straat (geen perrons)
 export const METRO = { y: GL - 11, tracks: 10, xr0: -140, xr1: 140, mids: [-100, -50, 0, 50, 100] }; // perronvloer op y, sporen een blok lager
 // 18.2: metrolijnen die door de hal rijden (o van het spoormidden van hun perron); hun sporen lopen door de kopwanden
 export const METRO_THRU = new Set();
@@ -289,7 +290,7 @@ export function lowerColumn(x, o, col, open) {
       if (o < O_MIN + 2) { set(GL + 1, B.PAINT_RED); } // stootjuk aan het zuideinde
       return t; }
     const pair = Math.floor((xr - TRAM.xr0) / 9.4), px = xr - TRAM.xr0 - pair * 9.4;
-    if (pair >= 0 && pair < 5 && px > 3.2 && px < 6.2 && o > O_MIN + 2 && o < O_MAX - 2) {
+    if (pair >= 0 && pair < 5 && px > 3.2 && px < 6.2 && o > O_MIN + 2 && o < TRAM_FAN_O - 2) {
       const e = Math.min(px - 3.2, 6.2 - px);
       set(GL + 1, e < 0.6 ? B.LINE_YELLOW : B.TILE);
       const oi = Math.round(o);

@@ -6,6 +6,7 @@ import { rawHeight, coastDist } from './greenisland-terrain.js';
 import { LINE_PLAN, METRO_LINES, G, CENTRAL } from './greenisland-data.js';
 import { RAIL } from './greenisland-routes.js';
 import { TRAMS } from './greenisland-trams.js';
+import { GC_TRAM_TRACK } from './greenisland-trams-gc.js'; // 18.2: voegt T16–T20 (vanaf Grand Central) aan TRAMS toe
 import * as GCm from './greenisland-gc.js';
 import { Y as GC_Y, FLAT_W, FLAT_E, LINES_GC, nearYard as gcRegion } from './greenisland-gc.js';
 
@@ -57,6 +58,10 @@ function build() {
     L.tram = true; L.metro = false; L.international = null;
     L.findStations();
     for (let i = 0; i < L.n; i++) { const f = L.s[i] / 8, k = Math.min(t.ys.length - 2, Math.floor(f)); L.y[i] = Math.round(t.ys[k] + (t.ys[k + 1] - t.ys[k]) * (f - k)); }
+    if (t.yAt) for (let i = 0; i < L.n; i++) L.y[i] = t.yAt(L.x[i], L.z[i]);
+    if (t.gc) { // 18.2: in de hal sporen op 3,1 m (eilandperron), na de noordgevel op 2,5 m (tramzone in de straat)
+      let sg = 0; for (let i = 0; i < L.n; i++) if (L.z[i] > GCm.CZ + GCm.SB.o1 + 6) { sg = L.s[i]; break; }
+      L.gcTram = t.gc; L.trackAt = (s) => { const k = Math.max(0, Math.min(1, (s - sg) / 20)); return GC_TRAM_TRACK + (TRACK - GC_TRAM_TRACK) * k; }; }
     for (const st of L.stations) st.y = Math.round(L.at(st.s).y);
     L.kind.fill(0); L.tunnels = []; L.viaducts = [];
     trams.push(L);

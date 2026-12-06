@@ -1261,11 +1261,19 @@ function metroCarve(x, z, col, t, top, ctx) {
 // 18.1 Munkbay Grand Central: in het stationsgebied komen de 6 lijnen niet uit railColumn maar uit het nieuwe spoordek
 // (30 perronsporen en de wisselstraten, js/greenisland-gc.js); de rest van de kolom (straten, grond) blijft
 const GC_LINES = LINES.filter(GCm.isGCLine);
+// 18.2: wisselwaaier van de tramlijnen T16–T20 in het noordelijke deel van het tramstation (straatniveau)
+let GC_TRAMS_ = null;
+function gcTramFan(x, z, col) {
+  const o = z - GCm.CZ, xr = x - GCm.CX; if (o < GCm.TRAM_FAN_O - 6 || xr < GCm.TRAM.xr0 - 12 || xr > GCm.TRAM.xr1 + 12) return;
+  GC_TRAMS_ ||= LINES.filter(L => L.gcTram);
+  for (const L of GC_TRAMS_) { const q = L.near(x + 0.5, z + 0.5, 6); if (!q) continue; const off = L.trackAt(q.s), d = Math.abs(Math.abs(q.sd) - off);
+    if (d < 1.6) { col[GCm.GL] = Math.abs(d - 0.72) < 0.3 ? B.METAL : B.COBBLE; for (let y = GCm.GL + 1; y <= GCm.GL + 5; y++) col[y] = 0; return; } }
+}
 function gcColumn(x, z, col, slope, ctx, h) {
   if (!ctx.noGC) ctx.noGC = { ...ctx, lines: ctx.lines.filter(L => !GCm.isGCLine(L)), gcInner: true };
   let t = fillColumnSurface(x, z, col, slope, ctx.noGC, h);
   const gy = Math.round(G + h);
-  if (GCm.inStation(x, z)) { for (let y = GCm.GL + 1; y <= Math.max(t, GCm.Y + 20); y++) col[y] = 0; treeKind = 0; return GCm.stationColumn(x, z, col); }
+  if (GCm.inStation(x, z)) { for (let y = GCm.GL + 1; y <= Math.max(t, GCm.Y + 20); y++) col[y] = 0; treeKind = 0; const r = GCm.stationColumn(x, z, col); gcTramFan(x, z, col); return r; }
   const yc = GCm.yardColumn(x, z, col, Math.min(gy, t), t, GC_LINES);
   if (yc >= 0) { treeKind = 0; return yc; }
   return t;
