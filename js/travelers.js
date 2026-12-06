@@ -205,15 +205,17 @@ export class Travelers {
     }
   }
   // type: willekeurig, maar bij de luchthaven vooral luchthavenreizigers met koffers en 's nachts nachtreizigers
-  pickType(near) {
+  pickType(near, player) {
     const h = this.journey ? this.journey.hour() : (this.tr.hour ?? 12);
+    // 18.1: rond de trekpleisters van Munkbay (Grand Central, Mega Mall, promenade, jachthaven, hotels) overdag veel toeristen
+    if (this.touristSpot && player && h >= 9 && h < 20 && this.touristSpot(player.x, player.z) && this.rr() < 0.45) return 'toerist';
     if ((near || []).some(q => /Luchthaven|Airport/i.test(q.name)) && this.rr() < 0.5) return 'luchthaven';
     if ((h >= 23 || h < 5) && this.rr() < 0.5) return 'nacht';
     return AUTO_TYPES[Math.floor(this.rr() * AUTO_TYPES.length)];
   }
   spawnJourney(player) {
     const near = [...(this.tr.served?.values() || [])].filter(q => Math.hypot(q.x - player.x, q.z - player.z) < 300);
-    let type = this.pickType(near), prof = PROFILES[type];
+    let type = this.pickType(near, player), prof = PROFILES[type];
     // TERRANOVA 16 (js/society.js): een echte bewoner die nu een verplaatsing heeft die hier begint of eindigt
     if (this.society) {
       const S = this.society, h = this.journey.hour(), ex = new Set(this.list.filter(t => t.who).map(t => t.who.id));

@@ -737,11 +737,14 @@ function matsFor(b) {
   if (b.kind === 'hospital' || b.kind === 'university' || b.kind === 'campus' || b.kind === 'office') return [B.GLASS, B.PANEL_WHITE, B.CONCRETE];
   if (b.kind === 'lighthouse') return [B.PAINT_WHITE, B.PAINT_RED, B.PAINT_RED];
   if (b.kind === 'showroom') return [B.GLASS, B.GLASS_GREEN, B.PANEL_WHITE];
+  if (b.kind === 'mall') return [B.GLASS, B.GLASS_BLUE, B.PANEL_WHITE];
+  if (b.kind === 'shop' && b.landmark) return [B.GLASS, B.YELLOWBRICK, B.ROOF_DARK]; // 18.1: winkelgalerijen bij Grand Central
+  if (b.kind === 'hotel') return [B.GLASS_BLUE, B.PANEL_WHITE, B.PANEL_DARK];
   const set = STYLE_MAT[b.style] || STYLE_MAT.land; return set[Math.floor(b.r2 * set.length) % set.length];
 }
 function buildingColumn(b, F, x, z, col, top) {
   const [gf, uf, roof] = matsFor(b), inCore = x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1, wall = !inCore;
-  const fh = b.kind === 'tower' || b.kind === 'office' ? 4 : b.kind === 'warehouse' || b.kind === 'factory' || b.kind === 'showroom' ? 6 : 3;
+  const fh = b.kind === 'tower' || b.kind === 'office' || b.kind === 'hotel' ? 4 : b.kind === 'warehouse' || b.kind === 'factory' || b.kind === 'showroom' || b.kind === 'mall' ? 6 : 3;
   const wallTop = F + b.floors * fh;
   // fundering tot op de grond; aan de hoge kant de helling weggraven
   for (let y = Math.max(1, Math.min(top, F) - 3); y < F; y++) col[y] = y <= top - 4 ? (col[y] || B.STONE) : B.ASHLAR;
@@ -766,7 +769,7 @@ function buildingColumn(b, F, x, z, col, top) {
   for (let y = F + 1; y < top2; y++) {
     const lvl = y - F - 1, inLvl = lvl % fh, fl = Math.floor(lvl / fh);
     if (!wall) {
-      if (inLvl === fh - 1 && y + 1 < top2) col[y + 1] = b.kind === 'tower' ? B.CONCRETE : B.PLANKS; // verdiepingsvloer
+      if (inLvl === fh - 1 && y + 1 < top2 && !(b.kind === 'mall' && Math.abs(z - (b.z0 + b.z1) / 2) <= 3 && Math.abs(x - (b.x0 + b.x1) / 2) <= 17)) col[y + 1] = b.kind === 'tower' ? B.CONCRETE : B.PLANKS; // verdiepingsvloer
       const it = interior(b, x, z, fl, inLvl, fh); if (it) col[y] = it;
       continue;
     }
@@ -844,6 +847,31 @@ function specialHall(b, lx, lz, W, D, inLvl, fh) {
   }
   return null;
 }
+// 18.1: Mega Mall: winkels van 12 m langs twee winkelstraten (oost-west) per verdieping, open atrium in het midden,
+// roltrappen bij het atrium, foodcourt op de bovenste verdieping
+const MALL_SHELF = () => [B.FOOD_SHELF, B.TECH_SHELF, B.TOY_SHELF, B.PERFUME_SHELF, B.SHOE_SHELF, B.BOOKSHELF, B.SHELF];
+function mallInterior(b, lx, lz, W, D, fl, inLvl, fh) {
+  const top = inLvl === fh - 2, mz = D / 2, aisle = Math.abs(lz - mz) <= 5, atrium = Math.abs(lz - mz) <= 3 && Math.abs(lx - W / 2) <= 18;
+  if (atrium && Math.abs(lx - W / 2) === 18 && inLvl === 0 && fl > 0) return B.GLASS;
+  if (aisle) { if (top && lx % 6 === 0) return B.LAMP; if (inLvl === 0 && lx % 24 === 12 && Math.abs(lz - mz) === 5 && !atrium) return B.PLANTER; if (inLvl === 0 && lx % 24 === 0 && Math.abs(lz - mz) === 4 && !atrium) return B.BENCH; return 0; }
+  const side = lz < mz ? -1 : 1, dIn0 = side < 0 ? mz - 5 - lz : lz - mz - 5, u = Math.floor(lx / 12), ux = lx % 12;
+  // stroken van 24 m: pui (1), winkel (2–17), achterwand (18), dienstgang/winkelstraat (19–23); zo is elke winkel 16 m diep
+  const dIn = ((dIn0 - 1) % 24) + 1;
+  if (dIn >= 19) { if (top && lx % 6 === 3) return B.LAMP; return 0; }
+  if (dIn === 18) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE;
+  if (ux === 0) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE; // tussenmuur
+  if (dIn === 1) { if (Math.abs(ux - 6) <= 1 && inLvl < 3) return 0; return inLvl === 3 ? ((u + fl) % 2 ? B.AWNING_RED : B.AWNING_BLUE) : B.GLASS; } // pui
+  if (top && ux === 6 && dIn % 6 === 3) return B.LAMP;
+  if (inLvl > 1) return 0;
+  if (fl === b.floors - 1) { // foodcourt
+    if (dIn === 3 && ux > 2 && ux < 10) return inLvl === 0 ? B.COUNTER : B.MENU_BOARD; if (dIn > 6 && ux % 4 === 2 && dIn % 4 === 1) return inLvl === 0 ? B.TABLE : 0; if (dIn > 6 && ux % 4 === 3 && dIn % 4 === 1 && inLvl === 0) return B.CHAIR; return 0;
+  }
+  const k = MALL_SHELF()[(u * 3 + fl + (side > 0 ? 2 : 0)) % 7];
+  if (dIn === 17) return k; // schappen tegen de achterwand
+  if (dIn % 5 === 4 && ux > 1 && ux < 11) return k;
+  if (dIn === 3 && ux === 9 && inLvl === 0) return B.CASH_REGISTER; if (dIn === 3 && ux === 10 && inLvl === 0) return B.COUNTER;
+  return 0;
+}
 function interior(b, x, z, fl, inLvl, fh) {
   const lx = x - b.x0, lz = z - b.z0, W = b.x1 - b.x0, D = b.z1 - b.z0;
   if (lx === 2 && lz === 2 && b.floors > 1) return 0; // trap (ladder wordt later gezet)
@@ -853,6 +881,7 @@ function interior(b, x, z, fl, inLvl, fh) {
   // bijzondere zalen op de begane grond van belangrijke gebouwen
   if (fl === 0 && b.landmark) { const sp = specialHall(b, lx, lz, W, D, inLvl, fh); if (sp !== null) return sp; }
   // grote zalen: geen tussenmuren
+  if (b.kind === 'mall') return mallInterior(b, lx, lz, W, D, fl, inLvl, fh);
   const hall = b.kind === 'warehouse' || b.kind === 'factory' || b.kind === 'showroom' || b.kind === 'parliament' || (b.kind === 'shop' && fl === 0) || (b.kind === 'palace' && fl === 0) || b.kind === 'lighthouse';
   // tussenmuren (dwars) met een deur in elke kamer, behalve in de gang
   if (!hall && !corridor && lx % RS === 0 && lx > 1 && lx < W - 1) {
@@ -876,6 +905,9 @@ function interior(b, x, z, fl, inLvl, fh) {
       if (fl === 0) { if (rx === 3 && rz === 3) return B.PLANKS; if ((rx === 2 || rx === 4) && rz === 3) return B.DARK_PLANKS; if (rx === 1 && rz === 4) return B.METAL; if (rx === 4 && rz === 1) return B.WOOL_RED; }
       else { if (rx >= 2 && rx <= 3 && rz === 4) return B.WOOL_RED; if (rx === 4 && rz === 2) return B.CRATE; }
       return rx === 1 && rz === 1 ? B.BOOKSHELF : 0;
+    case 'hotel': // hotelkamers: bed, nachtkastje, bureau met stoel; receptie en lounge op de begane grond
+      if (fl === 0) { if (lz === 3 && lx > 4 && lx < 14) return B.COUNTER; if (lz === 2 && lx === 9) return B.CASH_REGISTER; if (rx === 4 && rz === 4) return B.TABLE; if ((rx === 3 || rx === 5) && rz === 4) return B.CHAIR_RED; if (rx === 1 && rz === 1) return B.PLANTER; return 0; }
+      if (rz >= 2 && rz <= 3 && rx >= 2 && rx <= 3) return B.BED; if (rx === 1 && rz === 2) return B.TABLE; if (rx === 5 && rz === 5) return B.TABLE; if (rx === 6 && rz === 5) return B.CHAIR; if (rx === 6 && rz === 1) return B.PLANTER; return 0;
     case 'apartment':
       if (rx >= 2 && rx <= 3 && rz === 5) return B.WOOL_RED; if (rx === 5 && rz === 2) return B.PLANKS; if (rx === 1 && rz === 2) return B.METAL; return 0;
     case 'shop':
@@ -1273,6 +1305,7 @@ function fillColumnBelow(x, z, col, slope, ctx, h, top) {
   if (Math.abs(x - TRACK_Z.x) <= TRACK_Z.hx && Math.abs(z - TRACK_Z.z) <= TRACK_Z.hz) return trackColumn(x, z, col, top);
   // zee, rivieren, meren
   if (top <= G - 1) {
+    { const mc = marinaColumn(x, z, col, top); if (mc >= 0) return mc; }
     for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.SAND;
     col[top] = h < -6 ? B.GRAVEL : B.SAND;
     // wrak van de SS Viridonia
@@ -1292,6 +1325,7 @@ function fillColumnBelow(x, z, col, slope, ctx, h, top) {
   if (inAirport(x, z)) return airportColumn(x, z, col, top);
   // bebouwde kom
   const u = urbanAt(x, z);
+  { const pc = bayColumn(x, z, col, top, h); if (pc >= 0) return pc; } // 18.1: promenade aan de baai van Munkbay
   if (u && u.dens > 0.12) {
     const area = areaAt(x, z);
     if (area && area.kind === 'beach') { /* strand: natuur hieronder */ }
@@ -1376,6 +1410,47 @@ function placePine(x, z, gy, th, set) {
   for (let y = gy + th - 2; y <= gy + th + 1; y++) { const r = y === gy + th + 1 ? 1 : y === gy + th - 2 ? 2 : 3; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dz * dz > r * r || (dx === 0 && dz === 0 && y <= gy + th)) continue; set(x + dx, y, z + dz, B.PINE_LEAVES, false); } }
 }
 // regenwoudreus: hoge stam, brede platte kruin in lagen
+// 18.1: palm: slanke stam, kroon van 8 hangende bladeren
+function placePalm(x, z, gy, th, set) {
+  for (let y = gy + 1; y <= gy + th; y++) set(x, y, z, B.BIRCH_LOG, true);
+  set(x, gy + th + 1, z, B.LEAVES);
+  for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) for (let k = 1; k <= 4; k++) set(x + dx * k, gy + th + (k <= 2 ? 1 : k === 3 ? 0 : -1), z + dz * k, B.LEAVES);
+}
+// 18.1: Munkbay aan zee: promenade langs de baai (tegels, lantaarns, banken, palmen) en een jachthaven met steigers en boten
+export const BAY = { x0: 135400, x1: 137200, z0: 28600, z1: 33600, prom: 14 };
+export const MARINA = { x0: 136300, x1: 136720, z0: 30320, z1: 30900, zMain: 30610 };
+function bayColumn(x, z, col, top, h) {
+  if (x < BAY.x0 || x > BAY.x1 || z < BAY.z0 || z > BAY.z1 || top <= G - 1 || h > 8) return -1;
+  if (harbourAt(x, z) && !(z > MARINA.z0 - 40 && z < MARINA.z1 + 40)) return -1;
+  let d = 0; for (let k = 2; k <= BAY.prom; k += 2) if (rawHeight(x + k, z) < -0.5) { d = k; break; }
+  if (!d) return -1;
+  for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.STONE;
+  for (let y = top + 1; y <= top + 12; y++) col[y] = 0;
+  const zi = Math.round(z);
+  col[top] = d <= 2 ? B.LIMESTONE : (zi + Math.round(x)) % 5 === 0 ? B.COBBLE : B.TILE;
+  if (d <= 2) { col[top + 1] = zi % 3 === 0 ? B.POST : B.METAL; } // borstwering aan het water
+  if (d === 4 && ((zi % 24) + 24) % 24 === 0) { col[top + 1] = B.POST; col[top + 2] = B.POST; col[top + 3] = B.POST; col[top + 4] = B.LAMP; return top + 4; }
+  if (d === 4 && ((zi % 24) + 24) % 24 === 12) { col[top + 1] = B.BENCH; return top + 1; }
+  if (d >= 10 && d <= 12 && ((zi % 18) + 18) % 18 === 9) { col[top] = B.GRASS; treeKind = 9; }
+  return top;
+}
+function marinaColumn(x, z, col, top) {
+  if (x < MARINA.x0 || x > MARINA.x1 || z < MARINA.z0 || z > MARINA.z1) return -1;
+  for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.SAND; col[top] = B.SAND;
+  for (let y = top + 1; y <= G - 1; y++) col[y] = B.WATER;
+  const xi = Math.round(x), zi = Math.round(z), main = Math.abs(zi - MARINA.zMain) <= 1, finger = ((xi - MARINA.x0) % 16 + 16) % 16 <= 1 && Math.abs(zi - MARINA.zMain) <= 34;
+  if (main || finger) { col[G] = B.PLANKS; if ((main && xi % 12 === 0 && Math.abs(zi - MARINA.zMain) === 1) || (finger && Math.abs(zi - MARINA.zMain) === 34)) { col[G + 1] = B.POST; col[G + 2] = B.LAMP; return G + 2; } return G; }
+  // boten tussen de steigers: romp, kajuit, mast (sommige plekken vrij)
+  const bx = ((xi - MARINA.x0) % 16 + 16) % 16, slot = Math.floor((zi - MARINA.zMain + 34) / 9), sz = ((zi - MARINA.zMain + 34) % 9 + 9) % 9;
+  if (Math.abs(zi - MARINA.zMain) > 3 && Math.abs(zi - MARINA.zMain) < 33 && bx >= 4 && bx <= 12 && sz >= 2 && sz <= 6 && hash(Math.floor((xi - MARINA.x0) / 16), slot, 77) < 0.7) {
+    const hullW = sz >= 3 && sz <= 5, c = hash(Math.floor((xi - MARINA.x0) / 16), slot, 78) < 0.5 ? B.PAINT_WHITE : B.PAINT_BLUE;
+    if (bx === 4 || bx === 12 || !hullW) { col[G - 1] = c; return G - 1; }
+    col[G - 1] = c; col[G] = B.PLANKS;
+    if (bx >= 7 && bx <= 9 && sz === 4) { col[G + 1] = B.GLASS; col[G + 2] = B.PAINT_WHITE; if (bx === 8) { for (let y = G + 3; y <= G + 9; y++) col[y] = B.POST; return G + 9; } return G + 2; }
+    return G;
+  }
+  return G - 1;
+}
 function placeJungle(x, z, gy, th, set) {
   for (let y = gy + 1; y <= gy + th; y++) set(x, y, z, B.LOG, true);
   for (const [dy, r] of [[-4, 2], [-1, 4], [1, 3], [2, 1]]) { const y = gy + th + dy; for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) { if (dx * dx + dz * dz > r * r + 0.8 || (dx === 0 && dz === 0 && y <= gy + th)) continue; set(x + dx, y, z + dz, B.LEAVES, false); } }
@@ -1404,7 +1479,7 @@ export function generateTile(tx, tz) {
     if (gx < 0 || gz < 0 || gx >= MW || gz >= ML) continue;
     const inside = x >= 0 && z >= 0 && x < T && z < T, i0 = (z + P) * N + (x + P);
     const slope = Math.max(Math.abs(hgt[i0 + 1] - hgt[i0]), Math.abs(hgt[i0 + N] - hgt[i0]), Math.abs(hgt[i0 - 1] - hgt[i0]), Math.abs(hgt[i0 - N] - hgt[i0]));
-    if (!inside) { spare.fill(0); const tp = fillColumn(gx, gz, spare, slope, ctx, hgt[i0]); if (treeKind === 1 || treeKind === 2 || treeKind === 5 || treeKind === 6 || treeKind === 8) trees.push(x, z, tp, treeKind); continue; }
+    if (!inside) { spare.fill(0); const tp = fillColumn(gx, gz, spare, slope, ctx, hgt[i0]); if (treeKind === 1 || treeKind === 2 || treeKind === 5 || treeKind === 6 || treeKind === 8 || treeKind === 9) trees.push(x, z, tp, treeKind); continue; }
     col.fill(0);
     const top = fillColumn(gx, gz, col, slope, ctx, hgt[i0]);
     cols[z * T + x] = col.slice(0, top + 1);
@@ -1429,6 +1504,7 @@ export function generateTile(tx, tz) {
     else if (k === 5) placeBirch(x, z, gy, 6 + Math.floor(r * 4), set);
     else if (k === 6) placePine(x, z, gy, 11 + Math.floor(r * 6), set);
     else if (k === 8) placeJungle(x, z, gy, 14 + Math.floor(r * 10), set);
+    else if (k === 9) placePalm(x, z, gy, 7 + Math.floor(r * 4), set);
   }
   return { vox, H, y0: Y0, edge, ground: G, paths: tilePaths(X0, Z0, lines), tunnels: tileTunnels(X0, Z0, lines) };
 }
