@@ -25,13 +25,14 @@ Branch `terranova-greenisland-revolution`, basis `main` 4f89351. Alles in deze v
 | `tools/check-tunnels.mjs greenisland` | 0 geblokkeerd |
 | `tools/check-depots.mjs` | alles in orde |
 | `tools/check-gi181-city.mjs` (nieuw) | OK — 5 hotels met bedden, mall met rekken, promenade, 1326 palmblokken, jachthaven |
-| `tests/run-all.mjs` + browsertest `gc181.cjs` | zie commitbericht fase 8 |
+| `tests/run-all.mjs` | alle controles geslaagd |
+| browsertest `tests/browser/gc181.cjs` (SwiftShader) | alles in orde — perron, spoor, overkapping, lift, 2 treinen op spoor (max. afwijking 1,99 m), vertrekbord met geldige sporen, 0 JS-fouten |
 
 Gevraagde tests 1 (alle 30 sporen), 5 (wissels), 6 (geen vergrendelingsconflicten), 10 (borden), 21 (bestaande lijnen), 22 (oude opslag intact) en 23 (geen JS-fouten) zitten in bovenstaande checks en de browsertest.
 
 ## Schermafdrukken
 
-`terranova-greenisland-revolution/voor/` (main) en `…/na/` (deze branch), 8 standpunten: GC-perron, GC vanuit de lucht, busstation, tramstation, metrohal, Mega Mall, promenade/jachthaven, baaihotels. Gemaakt met `tools/shots-gir.cjs`.
+`terranova-greenisland-revolution/voor/` (main) en `…/na/` (deze branch), 8 standpunten: GC-perron, GC vanuit de lucht, busstation, tramstation, metrohal, Mega Mall, promenade/jachthaven, baaihotels. Gemaakt met `tools/shots-gir.cjs` (serveert de map rechtstreeks van schijf). Op een aantal standpunten was de 3D-geometrie na 150 s nog niet volledig opgebouwd (teller onderaan in beeld); verre gebouwen kunnen dus ontbreken.
 
 **Let op:** alle beelden en eventuele fps-cijfers komen uit headless Chromium met **SwiftShader (software-rendering)**. Dat zegt niets over prestaties op echte hardware.
 
