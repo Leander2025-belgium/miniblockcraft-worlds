@@ -176,7 +176,33 @@ Schermafdrukken vóór/na op exact dezelfde standpunten: `docs/terranova-greenis
 
 ## 11. Tests
 
-TESTS_PLACEHOLDER
+`node tests/run-all.mjs` op de eindcode: **35 van 35 controles geslaagd** (exit 0). Daarin onder meer:
+
+| Controle | Resultaat |
+|---|---|
+| `tools/check-lod-spikes.mjs` (nieuw) | 0 spitse driehoeken (oud 215), hoogste toren 265 m blijft |
+| `tools/check-gi182-city.mjs` (nieuw) | centrum 56 % bebouwd, 25 families; mall 6 lagen, 588 kassa's, bioscoop, dakterras; boulevard 1 242 terrastafels en fonteinen; 3 dakzwembaden; bewoners: spits 3,0 tegen nacht 0,15 |
+| `tools/check-adaptive.mjs` | processor-gebonden toestel blijft op 100 % resolutie; bestaande scenario's ongewijzigd |
+| `tools/check-green.mjs` | geslaagd: spoor, gebouwen, wegen, naden; weg × spoor 72 kruisingen, 0 fouten |
+| `tools/check-gc181.mjs` | 30 treinsporen, 53 bussen, 5 metro- en 5 tramlijnen vanaf Grand Central |
+| `tools/check-gi181-city.mjs` | 8 hotels met bedden, mall ingericht, promenade, palmen, jachthaven |
+| tunnels, remises, savegames, Megatower, andere werelden | geslaagd |
+
+Gevraagde tests uit fase 12:
+
+| Test | Waar gecontroleerd |
+|---|---|
+| 1 (spitsen) | check-lod-spikes |
+| 2–3 (dichtheid, variatie) | check-gi182-city |
+| 5–10 (OV) | check-gc181 en check-green |
+| 12–16 (winkels, mall, hotels, promenade, palmen) | check-gi181/182-city |
+| 17 (geen zwevende gebouwen of gaten) | check-green, naden |
+| 18 (oude savegames) | savegametests in de testreeks |
+| 19 (geen JS-fouten) | 0 paginafouten in de schermafdrukruns |
+| 20 (metingen) | §10 |
+
+Tests 4 en 11 (stationshal, liften en trappen) zijn **niet opnieuw in de browser gedaan**; het station is in deze ronde niet
+gewijzigd.
 
 ## 12. Savegames
 
@@ -209,5 +235,6 @@ TESTS_PLACEHOLDER
 - Het scherm "Bewoners" (lijst wie waar is) blijft alleen in Megatower City. In Greenisland werken de bewoners via de
   reizigers.
 - Strand en zee: geen nieuwe golven of zandmaterialen.
+- De nieuwe strandhotels staan niet in beeld op standpunt 04 (ze liggen ten zuiden en ten noorden ervan).
 - Grand Central: niets nieuws gebouwd (zie §4). De stationshal en de liften uit 18.1 zijn ongewijzigd.
 - Alle beelden en FPS-cijfers komen uit **SwiftShader (software-rendering)** en zeggen niets over echte hardware.
