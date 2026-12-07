@@ -23,7 +23,7 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
   fs.mkdirSync(out, { recursive: true });
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await b.newContext({ viewport: { width: 960, height: 540 }, deviceScaleFactor: 1 }); const p = await ctx.newPage();
-  const errs = []; p.on('pageerror', e => errs.push(e.message));
+  const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && errs.length < 8) errs.push('console: ' + m.text().slice(0, 300)); });
   await ctx.route(/tile\.openstreetmap|nominatim|elevation|overpass/, r => r.abort());
   await ctx.route('**/three.module.js', r => r.fulfill({ body: fs.readFileSync(THREE_PATH), contentType: 'application/javascript' }));
   await ctx.route('http://site.local/**', r => {
@@ -32,6 +32,7 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     if (!fs.existsSync(fp)) return r.fulfill({ status: 404, body: '' });
     r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[fp.split('.').pop()] || 'application/octet-stream' });
   });
+  if (process.env.SHOT_INIT) await p.addInitScript(process.env.SHOT_INIT);
   await p.goto('http://site.local/#debug');
   await p.evaluate((S) => localStorage.setItem('blokstad-settings', JSON.stringify(S)), SETTINGS);
   await p.reload();
@@ -42,6 +43,7 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     await p.waitForTimeout(5000);
     await p.waitForFunction(() => { const g = window.blokGame(); return g.queue.length < 40; }, null, { timeout: +(wait || 150000), polling: 2000 }).catch(() => console.log(name, 'laden niet volledig'));
     await p.evaluate(([x, y, z]) => { const pl = window.blokGame().player; pl.pos.set(x, y, z); document.querySelectorAll('.ov').forEach(e => e.style.display = 'none'); }, [x, y, z]);
+    if (process.env.SHOT_PRE) await p.evaluate(process.env.SHOT_PRE);
     await p.waitForTimeout(500);
     await p.screenshot({ path: path.join(out, name + '.png'), timeout: 180000 });
     await p.evaluate(() => document.querySelectorAll('.ov').forEach(e => e.style.display = ''));
@@ -49,6 +51,7 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     const info = await p.evaluate(async () => { const g = window.blokGame(), r = g.renderer.info; let n = 0; const t0 = performance.now(); await new Promise(res => { const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
       return { tekenopdrachten: r.render.calls, driehoeken: r.render.triangles, geometrieen: r.memory.geometries, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, wachtrij: g.queue.length, fpsSwiftShader: +(n / ((performance.now() - t0) / 1000)).toFixed(1) }; });
     console.log(name, 'ok', JSON.stringify(info));
+    if (process.env.SHOT_EVAL) console.log(name, 'eval', JSON.stringify(await p.evaluate(process.env.SHOT_EVAL)));
   }
   console.log('fouten:', errs.length ? errs.join(' | ') : 'geen');
   await b.close();

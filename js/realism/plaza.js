@@ -59,10 +59,10 @@ export class RealPlaza {
     for (let lz = 0; lz < N; lz++) {
       let lx = 0;
       while (lx < N) {
-        const t0 = type[lz * N + lx], k = t0 === S.LINE ? S.ASPHALT : t0;
+        const ed = this.P.edited, t0 = ed[lz * N + lx] ? S.NONE : type[lz * N + lx], k = t0 === S.LINE ? S.ASPHALT : t0;
         if (!MAT[k]) { lx++; continue; }
         let e = lx + 1;
-        while (e < N) { const t = type[lz * N + e]; if ((t === S.LINE ? S.ASPHALT : t) !== k) break; e++; }
+        while (e < N) { const t = type[lz * N + e]; if (ed[lz * N + e] || (t === S.LINE ? S.ASPHALT : t) !== k) break; e++; }
         const x0 = X0 + lx, x1 = X0 + e, z0 = Z0 + lz, z1 = z0 + 1;
         gb.poly([[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, 1, 0], MAT[k], WHITE);
         lx = e;
@@ -83,8 +83,20 @@ export class RealPlaza {
       // daarom het rooster als object-ruimte via uv: we zetten uv op (-1..1) en laten de shader die lezen
       for (let i = 0; i < 4; i++) { deco.uv[(s + i) * 2] = [-1, 1, 1, -1][i]; deco.uv[(s + i) * 2 + 1] = [-1, -1, 1, 1][i]; }
     }
-    const pave = this.add(gb, this.mat, false, 'bestrating'); if (pave) pave.renderOrder = -1; // eerst tekenen: de verborgen ondergrond eronder valt dan weg door de dieptetest
-    this.add(deco, this.matDecal, false, 'markering');
+    this.groundMeshes = [];
+    const pave = this.add(gb, this.mat, false, 'bestrating'); this.groundMeshes.push(pave); if (pave) pave.renderOrder = -1; // eerst tekenen: de verborgen ondergrond eronder valt dan weg door de dieptetest
+    this.groundMeshes.push(this.add(deco, this.matDecal, false, 'markering'));
+  }
+  // TERRANOVA 19.0 — bouwmodus: na een bewerking op het plein (hiddenCells zet P.edited/P.dirty) de bestrating
+  // zonder de bewerkte vakken opnieuw opbouwen en bomen op bewerkte vakken weghalen; de voxels zijn daar weer zichtbaar
+  refreshEdits() {
+    this.P.dirty = false;
+    for (const m of this.groundMeshes || []) if (m) { m.geometry.dispose(); m.removeFromParent(); }
+    this.buildGround();
+    const ed = this.P.edited, before = this.P.trees.length;
+    this.P.trees = this.P.trees.filter((t) => !ed[(Math.floor(t.z) - Z0) * N + (Math.floor(t.x) - X0)]);
+    if (this.P.trees.length !== before) for (const S of this.treeSets) S.list = S.list.filter((t) => this.P.trees.includes(t));
+    this.treeLod = null;
   }
 
   // ---- plantenbakken: afgeschuind beton, aarde, heesters (bolvormige struiken) ----
@@ -229,6 +241,7 @@ export class RealPlaza {
   solid(x, y, z) { return this.P.solid.has(this.P.key(x, y, z)); }
 
   update(dt) {
+    if (this.P.dirty) this.refreshEdits();
     const cam = this.g.camera.position;
     const d = Math.max(Math.abs(cam.x - CX), Math.abs(cam.z - CZ));
     // buiten zicht (ver weg of diep ondergronds): niet tekenen

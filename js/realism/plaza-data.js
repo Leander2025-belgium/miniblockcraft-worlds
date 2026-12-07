@@ -114,7 +114,9 @@ export function buildPlaza() {
     const x = Math.floor(t.x) + dx - X0, z = Math.floor(t.z) + dz - Z0;
     if (x >= 0 && z >= 0 && x < N && z < N && dx * dx + dz * dz <= 18) treeMask[z * N + x] = 1;
   }
-  return { type, at, trees, lamps, benches, planters, solid, key, treeMask, voxTrees };
+  // TERRANOVA 19.0: vakken die de speler bewerkt heeft (bouwmodus): daar tekent de laag niets meer en blijven de voxels
+  const edited = new Uint8Array(N * N);
+  return { type, at, trees, lamps, benches, planters, solid, key, treeMask, voxTrees, edited, dirty: false };
 }
 
 // voxels in de weergave verbergen: lijst van indexen in de tegel-voxels voor een chunk (met een rand van 1);
@@ -126,7 +128,14 @@ export function hiddenCells(P, src, x0, z0, x1, z1) {
   for (let z = Math.max(0, z0 - 1); z < Math.min(size, z1 + 1); z++) for (let x = Math.max(0, x0 - 1); x < Math.min(size, x1 + 1); x++) {
     const wx = src.ox + x - X0, wz = src.oz + z - Z0;
     if (wx < 0 || wz < 0 || wx >= N || wz >= N) continue;
-    const t = P.type[wz * N + wx], base = (z * size + x) * H - y0;
+    const t = P.type[wz * N + wx], base = (z * size + x) * H - y0, k = wz * N + wx;
+    if (P.edited && P.edited[k]) continue;
+    // TERRANOVA 19.0 — bouwmodus: staat er niet meer wat de generator er legde (weggehaald, vervangen of iets erop
+    // gebouwd), dan dit vak voorgoed aan de voxels laten en de laag opnieuw opbouwen zonder dit vak
+    const g1 = y0 <= G - 1 && G - 1 - y0 < H ? vox[base + G - 1] : -1, g0 = G - y0 < H ? vox[base + G] : 0, g2 = G + 1 - y0 < H ? vox[base + G + 1] : 0;
+    const changed = (t === S.PAVING && (!PAVE.has(g1) || (g0 && !TREE_BLOCKS.has(g0)))) || ((t === S.ASPHALT || t === S.LINE) && ((g1 !== B.ASPHALT && g1 !== B.LINE_WHITE) || g0)) ||
+      (t === S.PLANTER && (g0 !== B.PLANTER || (g2 && !TREE_BLOCKS.has(g2))));
+    if (changed && P.edited && x >= x0 && x < x1 && z >= z0 && z < z1) { P.edited[k] = 1; P.dirty = true; continue; }
     const hide = (y, ok) => { const i = base + y; if (y - y0 >= 0 && y - y0 < H && ok(vox[i])) out.push(i); };
     if (t === S.PAVING) hide(G - 1, (b) => PAVE.has(b));
     else if (t === S.ASPHALT || t === S.LINE) hide(G - 1, (b) => b === B.ASPHALT || b === B.LINE_WHITE);

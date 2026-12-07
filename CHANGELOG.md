@@ -1,5 +1,16 @@
 # Changelog
 
+## TERRANOVA 19.0 — ONTWIKKELVERSIE · 2026-12-07a — branch `terranova-19` (ronde 1)
+- Herbruikbare realistische laag per chunk (`js/realism/surface.js`), eerst op de Grand Shopping Boulevard (Munkbay):
+  tegels, kasseien, asfalt, fietspad, markering, bomen met LOD; bouwmodus-veilig (weggehaalde blokken verdwijnen ook
+  uit de laag). Megatower Plaza herkent bewerkte cellen.
+- Grand Mall: supermarkt, kleding, elektronica, restaurants met keuken, foodcourt, bioscoopfoyer en twee zalen.
+  Strandhotels: lobby en kamertypes standaard/twin/suite met badkamer.
+- Bewonersoverzicht ook op Greenisland, met tabel per wijk.
+- Bergwegen: gestapelde tunnels worden allebei uitgeboord (buswaarschuwingen 215 → 152).
+- Greenisland-generator 13 → 14 met back-up `@v13` van bewerkte tegels (niets overschreven).
+- Tests: `check-realism19`, `check-gi19-interiors`, `check-mig19`. Open taken: zie `docs/terranova-19.md`.
+
 ## TERRANOVA 18.0 (ontwikkelversie) · 2026-12-03 — branch `terranova-18` (ronde 1: stap 1–3)
 - Hybride renderer (`js/realism/`): realistische geometrie met een PBR-achtig materiaal dat het licht, de schaduw,
   de mist en het weer van de voxelwereld deelt; vervangen voxels worden alleen tijdens het meshen verborgen

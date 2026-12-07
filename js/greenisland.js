@@ -249,12 +249,12 @@ const RG = 64, roadGrid = (() => {
 })();
 const NO_ROADS = new Int32Array(0);
 const roadCell = (x, z) => roadGrid.get(Math.floor(z / RG) * 8192 + Math.floor(x / RG)) || NO_ROADS;
-function roadNear(x, z, reach = 40) {
+function roadNear(x, z, reach = 40, skip = null) {
   let best = null; const x0 = Math.floor((x - reach) / RG), x1 = Math.floor((x + reach) / RG), z0 = Math.floor((z - reach) / RG), z1 = Math.floor((z + reach) / RG);
   for (let cz = z0; cz <= z1; cz++) for (let cx = x0; cx <= x1; cx++) {
     const l = roadGrid.get(cz * 8192 + cx); if (!l) continue;
     for (let e = 0; e < l.length; e++) {
-      const R = ROADS[l[e] >> 15], k = l[e] & 32767;
+      const R = ROADS[l[e] >> 15], k = l[e] & 32767; if (R === skip) continue;
       const ax = R.x[k], az = R.z[k], vx = R.x[k + 1] - ax, vz = R.z[k + 1] - az, L2 = vx * vx + vz * vz || 1, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / L2));
       const d = Math.hypot(x - ax - vx * t, z - az - vz * t);
       if (d <= reach && (!best || d - R.hw < best.d - best.R.hw)) best = { R, d, s: R.s[k] + (R.s[k + 1] - R.s[k]) * t, y: R.y[k] + (R.y[k + 1] - R.y[k]) * t, g: R.g[k] + (R.g[k + 1] - R.g[k]) * t, sd: (vx * (z - az) - vz * (x - ax)) > 0 ? d : -d };
@@ -698,7 +698,10 @@ function roadColumn(x, z, col, top) {
   if (q.d > hw) { const u = urbanAt(x, z); if (u && u.dens > 0.12 && streetAt(x, z, u).street) return -1; } // in de stad: de straat (met stoep en tramsporen) gaat voor op berm en fietspad
   const high = ry - top, deep = top - ry;
   if (deep > 24 && q.d <= hw + 1.2) { // tunnel
-    col[ry] = B.ASPHALT; for (let y = ry + 1; y <= ry + 6; y++) col[y] = 0; col[ry + 7] = B.CONCRETE; if (Math.round(q.s) % 20 === 0 && q.d > hw) col[ry + 5] = B.LAMP; return Math.max(top, ry + 7);
+    col[ry] = B.ASPHALT; for (let y = ry + 1; y <= ry + 6; y++) col[y] = 0; col[ry + 7] = B.CONCRETE; if (Math.round(q.s) % 20 === 0 && q.d > hw) col[ry + 5] = B.LAMP;
+    // 19.0: twee tunnels op verschillende hoogte boven elkaar (haarspeldbochten): ook de tweede weg uitboren
+    const q2 = roadNear(x, z, 16, R); if (q2 && q2.d <= q2.R.hw + 1.2) { const r2 = Math.round(q2.y) - 1; if (Math.abs(r2 - ry) >= 8 && top - r2 > 24) { col[r2] = B.ASPHALT; for (let y = r2 + 1; y <= r2 + 6; y++) col[y] = 0; col[r2 + 7] = B.CONCRETE; } }
+    return Math.max(top, ry + 7);
   }
   if (deep > 24) return -1;
   if (high > 6) { // brug: het deel eronder (straat, gras, spoor) wordt gewoon gebouwd, het brugdek komt erbovenop
@@ -884,7 +887,74 @@ function specialHall(b, lx, lz, W, D, inLvl, fh) {
 }
 // 18.1: Mega Mall: winkels van 12 m langs twee winkelstraten (oost-west) per verdieping, open atrium in het midden,
 // roltrappen bij het atrium, foodcourt op de bovenste verdieping
+// 19.0: soort hotelkamer per kamer (kamer = strook van RS m langs de gang)
+export function hotelRoomKind(b, lx, fl, RS = 8) {
+  if (fl >= b.floors - 2) return 'suite';
+  return (Math.floor(lx / RS) + fl) % 3 === 0 ? 'twin' : 'standaard';
+}
 const MALL_SHELF = () => [B.FOOD_SHELF, B.TECH_SHELF, B.TOY_SHELF, B.PERFUME_SHELF, B.SHOE_SHELF, B.BOOKSHELF, B.SHELF];
+// TERRANOVA 19.0 — gevarieerde winkels in de Grand Mall: per unit (12 m breed, 16 m diep) een soort winkel.
+// Begane grond: supermarkt (2 units, koelwanden, groente, 3 kassa's); bovenste laag: foodcourt; naast de
+// bioscoop: bioscoopfoyer; verder kleding, elektronica, restaurants (met keuken), schoenen, boeken, speelgoed,
+// sport en parfumerie. Elke unit heeft minstens één kassa.
+export const MALL_KINDS = ['kleding', 'elektronica', 'restaurant', 'schoenen', 'boeken', 'speelgoed', 'sport', 'parfumerie', 'kleding', 'restaurant'];
+export function mallUnitKind(b, u, fl, side) {
+  if (fl === b.floors - 1) return 'foodcourt';
+  if (fl === b.floors - 2 && side > 0 && u === 5) return 'bioscoopfoyer';
+  if (fl === 0 && u % 5 < 2) return 'supermarkt'; // units 0-1, 5-6, 10-11, ... (twee breed)
+  return MALL_KINDS[Math.floor(hash(u * 7 + fl * 13, side > 0 ? 3 : 1, 1901) * MALL_KINDS.length)];
+}
+function mallUnit(kind, u, ux, dIn, inLvl, fl, side) {
+  const reg = dIn === 3 && ux === 9 && inLvl === 0; // de kassa (vaste plek, ook voor de controles)
+  switch (kind) {
+    case 'supermarkt': {
+      const second = u % 5 === 1; // tweede helft: geen tussenmuur (één grote winkel)
+      if (ux === 0 && second) return 0;
+      if (dIn === 17) return inLvl <= 1 ? B.FRIDGE : 0; // koelwanden langs de achterwand
+      if (dIn === 2 && !second && ux >= 2 && ux <= 5 && inLvl === 0) return B.FRUIT_CRATE; // groente en fruit bij de ingang
+      if (dIn >= 6 && dIn <= 14 && dIn % 4 === 2 && ux > 1 && ux < 11) return B.FOOD_SHELF; // schappen
+      if (dIn === 3 && (ux === 9 || (!second && ux === 6) || (second && ux === 3)) && inLvl === 0) return B.CASH_REGISTER;
+      if (dIn === 3 && (ux === 10 || (!second && ux === 7) || (second && ux === 4)) && inLvl === 0) return B.COUNTER;
+      return 0;
+    }
+    case 'kleding':
+      if (dIn === 2 && (ux === 3 || ux === 9) && inLvl === 0) return B.MANNEQUIN; // etalage
+      if (dIn === 17) return inLvl <= 1 ? (ux % 4 === 1 ? B.MIRROR_WALL : B.CLOTHES_RACK) : 0;
+      if (dIn >= 6 && dIn <= 14 && dIn % 4 === 2 && ux > 2 && ux < 10 && inLvl === 0) return B.CLOTHES_RACK;
+      if (dIn >= 13 && dIn <= 15 && ux === 1 && inLvl <= 1) return B.WARDROBE; // paskamers
+      if (reg) return B.CASH_REGISTER; if (dIn === 3 && ux === 10 && inLvl === 0) return B.COUNTER;
+      return 0;
+    case 'elektronica':
+      if (dIn === 17) return inLvl === 1 ? B.TV_ON : inLvl === 0 ? B.TECH_SHELF : 0; // tv-wand
+      if (dIn >= 6 && dIn <= 14 && dIn % 4 === 2 && ux > 1 && ux < 11 && inLvl === 0) return ux % 3 === 0 ? B.SHOWCASE : B.TECH_SHELF;
+      if (dIn === 2 && ux >= 3 && ux <= 8 && inLvl === 0) return B.SHOWCASE;
+      if (reg) return B.CASH_REGISTER; if (dIn === 3 && ux === 10 && inLvl === 0) return B.COUNTER;
+      return 0;
+    case 'restaurant': case 'foodcourt':
+      if (kind === 'restaurant' && dIn >= 14) { // keuken achteraan
+        if (dIn === 14) return ux === 6 ? 0 : (inLvl === 0 ? B.COUNTER : 0); // doorgeefluik
+        if (dIn === 17 && inLvl === 0) return ux % 3 === 0 ? B.STOVE : ux % 3 === 1 ? B.SINK : B.FRIDGE;
+        return 0;
+      }
+      if (dIn === 3 && ux > 2 && ux < 10) return inLvl === 0 ? (ux === 9 ? B.CASH_REGISTER : B.COUNTER) : (inLvl === 1 && kind === 'foodcourt' ? B.MENU_BOARD : 0);
+      if (dIn > 5 && dIn < 13 && ux % 4 === 2 && dIn % 3 === 0) return inLvl === 0 ? B.TABLE : 0;
+      if (dIn > 5 && dIn < 13 && (ux % 4 === 1 || ux % 4 === 3) && dIn % 3 === 0 && inLvl === 0) return kind === 'restaurant' ? B.CHAIR_RED : B.CHAIR;
+      return 0;
+    case 'bioscoopfoyer':
+      if (dIn === 15 && ux >= 2 && ux <= 10) return inLvl === 0 ? (ux === 9 ? B.CASH_REGISTER : B.COUNTER) : inLvl === 1 ? B.MENU_BOARD : 0; // snackbar
+      if (dIn === 3 && (ux === 3 || ux === 5) && inLvl === 0) return B.TICKET; // kaartjesautomaten
+      if (dIn === 9 && ux % 3 === 1 && inLvl === 0) return B.SOFA; // wachten
+      if (dIn === 17 && inLvl === 1 && ux % 3 === 2) return B.SIGN; // affiches
+      return 0;
+    default: { // schoenen, boeken, speelgoed, sport, parfumerie
+      const k = { schoenen: B.SHOE_SHELF, boeken: B.BOOKSHELF, speelgoed: B.TOY_SHELF, sport: B.SPORT_RACK, parfumerie: B.PERFUME_SHELF }[kind] || B.SHELF;
+      if (dIn === 17) return k;
+      if (dIn % 5 === 4 && ux > 1 && ux < 11) return k;
+      if (reg) return B.CASH_REGISTER; if (dIn === 3 && ux === 10 && inLvl === 0) return B.COUNTER;
+      return 0;
+    }
+  }
+}
 function mallInterior(b, lx, lz, W, D, fl, inLvl, fh) {
   const top = inLvl === fh - 2, mz = D / 2, aisle = Math.abs(lz - mz) <= 5, atrium = Math.abs(lz - mz) <= 3 && Math.abs(lx - W / 2) <= 18;
   if (atrium && Math.abs(lx - W / 2) === 18 && inLvl === 0 && fl > 0) return B.GLASS;
@@ -896,23 +966,18 @@ function mallInterior(b, lx, lz, W, D, fl, inLvl, fh) {
   if (dIn === 18) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE;
   // 18.2: bioscoop (4 winkelbreedtes) op de voorlaatste verdieping: doek, oplopende stoelrijen, gedimd licht
   if (fl === b.floors - 2 && side > 0 && u >= 6 && u <= 9 && dIn > 1) {
-    if (ux === 0 && u === 6) return inLvl === fh - 1 ? 0 : B.PANEL_DARK;
+    if (ux === 0 && (u === 6 || u === 8)) return inLvl === fh - 1 ? 0 : B.PANEL_DARK; // 19.0: twee zalen (2 × 24 m) i.p.v. één
     if (dIn === 17) return inLvl >= 1 && inLvl <= 4 ? B.PANEL_WHITE : B.PANEL_DARK; // doek
     if (dIn >= 4 && dIn <= 14 && dIn % 2 === 0) { const step = Math.floor((14 - dIn) / 4); if (inLvl < step) return B.DARK_PLANKS; if (inLvl === step && ux % 12 !== 6) return B.CHAIR; }
     if (top && ux === 6 && dIn === 3) return B.LAMP;
     return 0;
   }
-  if (ux === 0) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE; // tussenmuur
+  const kind = mallUnitKind(b, u, fl, side);
+  if (ux === 0 && !(kind === 'supermarkt' && u % 5 === 1)) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE; // tussenmuur (niet midden in de supermarkt)
   if (dIn === 1) { if (Math.abs(ux - 6) <= 1 && inLvl < 3) return 0; return inLvl === 3 ? ((u + fl) % 2 ? B.AWNING_RED : B.AWNING_BLUE) : B.GLASS; } // pui
   if (top && ux === 6 && dIn % 6 === 3) return B.LAMP;
   if (inLvl > 1) return 0;
-  if (fl === b.floors - 1) { // foodcourt
-    if (dIn === 3 && ux > 2 && ux < 10) return inLvl === 0 ? B.COUNTER : B.MENU_BOARD; if (dIn > 6 && ux % 4 === 2 && dIn % 4 === 1) return inLvl === 0 ? B.TABLE : 0; if (dIn > 6 && ux % 4 === 3 && dIn % 4 === 1 && inLvl === 0) return B.CHAIR; return 0;
-  }
-  const k = MALL_SHELF()[(u * 3 + fl + (side > 0 ? 2 : 0)) % 7];
-  if (dIn === 17) return k; // schappen tegen de achterwand
-  if (dIn % 5 === 4 && ux > 1 && ux < 11) return k;
-  if (dIn === 3 && ux === 9 && inLvl === 0) return B.CASH_REGISTER; if (dIn === 3 && ux === 10 && inLvl === 0) return B.COUNTER;
+  return mallUnit(kind, u, ux, dIn, inLvl, fl, side);
   return 0;
 }
 function interior(b, x, z, fl, inLvl, fh) {
@@ -948,9 +1013,24 @@ function interior(b, x, z, fl, inLvl, fh) {
       if (fl === 0) { if (rx === 3 && rz === 3) return B.PLANKS; if ((rx === 2 || rx === 4) && rz === 3) return B.DARK_PLANKS; if (rx === 1 && rz === 4) return B.METAL; if (rx === 4 && rz === 1) return B.WOOL_RED; }
       else { if (rx >= 2 && rx <= 3 && rz === 4) return B.WOOL_RED; if (rx === 4 && rz === 2) return B.CRATE; }
       return rx === 1 && rz === 1 ? B.BOOKSHELF : 0;
-    case 'hotel': // hotelkamers: bed, nachtkastje, bureau met stoel; receptie en lounge op de begane grond
-      if (fl === 0) { if (lz === 3 && lx > 4 && lx < 14) return B.COUNTER; if (lz === 2 && lx === 9) return B.CASH_REGISTER; if (rx === 4 && rz === 4) return B.TABLE; if ((rx === 3 || rx === 5) && rz === 4) return B.CHAIR_RED; if (rx === 1 && rz === 1) return B.PLANTER; return 0; }
-      if (rz >= 2 && rz <= 3 && rx >= 2 && rx <= 3) return B.BED; if (rx === 1 && rz === 2) return B.TABLE; if (rx === 5 && rz === 5) return B.TABLE; if (rx === 6 && rz === 5) return B.CHAIR; if (rx === 6 && rz === 1) return B.PLANTER; return 0;
+    case 'hotel': { // 19.0: lobby met receptie en lounge; kamertypes standaard, twin en suite (bovenste 2 lagen), elk met badkamer
+      if (fl === 0) {
+        if (lz === 3 && lx > 4 && lx < 14) return B.COUNTER; if (lz === 2 && lx === 9) return B.CASH_REGISTER; // receptie
+        if (lz === 3 && lx === 15) return B.SIGN;
+        if (rx === 4 && rz === 4) return B.TABLE; if ((rx === 3 || rx === 5) && rz === 4) return B.SOFA_LEATHER; if (rx === 4 && (rz === 3 || rz === 5)) return B.SOFA; // loungehoeken
+        if (rx === 1 && rz === 1) return B.PLANTER; return 0;
+      }
+      const kind = hotelRoomKind(b, lx, fl, RS), depth = Math.floor(D / 2) - 2, d = Math.abs(lz - midZ) - 2; // d = 1 aan de gangmuur
+      if (d < 1 || d >= depth) return 0;
+      if (rx === 1 && d === 1) return B.TOILET; if (rx === 2 && d === 1) return B.SINK; if (rx === 1 && d === 2) return kind === 'suite' ? B.BATHTUB : B.SHOWER_FLOOR; // badkamer bij de deur
+      const far = depth - 1; // tegen de gevel
+      if (kind === 'twin') { if ((rx === 2 || rx === 5) && (d === far || d === far - 1)) return B.BED_BLUE; if ((rx === 3 || rx === 4) && d === far) return B.TABLE; }
+      else { if ((rx === 3 || rx === 4) && (d === far || d === far - 1)) return B.BED; if ((rx === 2 || rx === 5) && d === far) return B.TABLE; }
+      if (kind === 'suite') { if ((rx === 2 || rx === 3) && d === 3 && far > 4) return B.SOFA_LEATHER; if (rx === 5 && d === 3 && far > 4) return B.TV_ON; }
+      else { if (rx === RS - 2 && d === 3 && far > 4) return B.TABLE; if (rx === RS - 2 && d === 4 && far > 5) return B.CHAIR; if (rx === 6 && d === 2 && RS > 7) return B.TV; }
+      if (rx === RS - 1 && d === 1) return B.WARDROBE;
+      return 0;
+    }
     case 'apartment':
       if (rx >= 2 && rx <= 3 && rz === 5) return B.WOOL_RED; if (rx === 5 && rz === 2) return B.PLANKS; if (rx === 1 && rz === 2) return B.METAL; return 0;
     case 'shop':
@@ -1717,6 +1797,17 @@ export const PLACES = [
   [WRECK.name, WRECK.x, WRECK.z + 1600],
 ];
 export const SPAWN = (() => { const st = STATIONS_ALL.find(s => s.name === 'Munkbay Central'), L = LINE[st.lines[0]], q = L.at(st.stops[0].s); return { x: q.x + 10, y: Math.round(st.y) + 2.1, z: q.z - 40 }; })();
+// TERRANOVA 19.0: wijk van een woonadres (voor het bewonersoverzicht): benoemde wijk van Munkbay, anders een
+// windrichting t.o.v. het centrum van de hoofdstad, anders de plaats, anders 'buitengebied'
+export function districtName(x, z) {
+  const a = areaAt(x, z); if (a && a.kind !== 'beach' && a.kind !== 'airport') return a.name;
+  const u = urbanAt(x, z); if (!u) return 'Buitengebied';
+  if (u.p.kind !== 'capital') return u.p.name;
+  const dx = x - u.p.x, dz = z - u.p.z, d = Math.hypot(dx, dz);
+  if (d < 1500) return `${u.p.name}-Centrum`;
+  const ang = Math.atan2(dz, dx), sec = ['Oost', 'Zuidoost', 'Zuid', 'Zuidwest', 'West', 'Noordwest', 'Noord', 'Noordoost'][((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
+  return `${u.p.name}-${sec}`;
+}
 export function zoneName(x, z) {
   if (x < 0 || z < 0 || x >= MW || z >= ML) return 'Buiten de wereld';
   const m = coastDist(x, z);
