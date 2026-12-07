@@ -35,7 +35,17 @@ Beide opnames zijn gemaakt met dezelfde 19.0-code, op hetzelfde standpunt en in 
 Ze zijn dus geen vergelijking met de vorige versie: de nieuwe interieurs en tramtredes staan op beide.
 Voor de boulevard is er ook een echte vergelijking met `main`: `docs/terranova-19/voor|na/01-boulevard.png`.
 
-SCREENSHOT_RESULTAAT
+Alle 20 standpunten zijn vastgelegd, telkens met de laag uit (`voor/`) en aan (`na/`):
+
+| Greenisland | Megatower City |
+|---|---|
+| 01 boulevard · 02 boulevard 's nachts · 03 GC-stationsplein · 04 GC-perron · 05 GC-tramstation · 06 GC-metrohal · 07 GC vanuit de lucht · 08 Grand Mall (lucht) · 09 baaihotels · 10 promenade/marina · 11 boulevard oost · 12 Munkbay vanuit de lucht · 13 bergweg R41 · 14 boulevard west | 15 Grand Boulevard · 16 boulevard zuid · 17 Galleria-voorplein · 18 Megatower Plaza · 19 Grand Central · 20 Megatower vanuit de lucht |
+
+Wat je eerlijk moet weten over deze beelden:
+- Ze zijn gemaakt met SwiftShader (0,3–3 fps). Bij 07, 08, 11, 12, 14 en 20, en bij de nacht-opname, was de laadwachtrij na 150 s nog niet leeg. Verre stukken kunnen dus ontbreken; dat is een beperking van de testomgeving, niet per se van het spel.
+- De eerste volledige run liep vast doordat de browser na 6 standpunten te veel geheugen had (±660 MB). De rest is daarom per standpunt opnieuw gemaakt, elk in een eigen browser.
+- Vanuit de lucht (07, 08, 12, 20) is het verschil tussen laag uit en aan klein. De laag zit op straatniveau. De nieuwe Grand Mall-interieurs zie je vanuit de lucht niet.
+- Bij 02 (nacht) is het beeld met de laag aan donkerder. De lichtplassen van de lantaarns zijn op deze afstand en met deze software-rendering weinig zichtbaar. De lantaarns zelf worden wel gevonden (`check-realism19`).
 
 ## Wat nog openstaat
 - **Prestatie op echte hardware**: dat kan ik niet meten, want hier is geen GPU. Meet het op je eigen toestel via *Prestatietest* in het menu:
@@ -48,4 +58,9 @@ SCREENSHOT_RESULTAAT
 - **LOD van gezinnen ver weg**: een gezin wordt boven 70 m één silhouet in plaats van drie.
 
 ## Tests
-TESTRESULTAAT
+- `node tests/run-all.mjs`: **43 van 43 geslaagd** ("Alle controles geslaagd"). Daarbij horen de nieuwe 19.0-controles: realism19, gi19-interiors, gc19, mig19, lod19, build19, carriere19 en audio19.
+- Browsertests met de 19.0-code (Chromium/SwiftShader, bestanden rechtstreeks van schijf):
+  - `tests/browser/hyperloop17.cjs`: geslaagd.
+  - `tests/browser/bouwmodus.cjs`: "alles goed: true", inclusief ronde muur, boog, kopiëren en plakken.
+- `tools/check-gc19.mjs` is na de laatste wijziging opnieuw gedraaid: OK.
+- Niet gemeten: de framerate op echte hardware (zie hierboven).
