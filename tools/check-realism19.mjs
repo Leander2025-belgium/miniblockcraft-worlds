@@ -10,7 +10,7 @@
 import { B } from '../js/blocks.js';
 import * as GI from '../js/greenisland.js';
 import { scanChunk, SURF } from '../js/realism/surface.js';
-import { REGIONS_GREEN } from '../js/realism/regions.js';
+import { REGIONS_GREEN, REGIONS_MEGA } from '../js/realism/regions.js';
 
 const fails = [], ok = (c, m) => { if (!c) fails.push(m); }, R = {};
 const T = 128;
@@ -104,6 +104,27 @@ ok(sum(tile.vox) === before, 'testbewerkingen niet hersteld');
   R.stationsplein = { vervangen: n, in_de_hal: inside };
   ok(n > 500, 'stationsplein Grand Central: te weinig vervangen (' + n + ')');
   ok(inside === 0, 'realistische laag vervangt vloer in de stationshal: ' + inside);
+}
+
+// 19.0: Megatower City — Grand Boulevard en Galleria-voorplein (zelfde laag, andere wereld)
+{
+  const MC = await import('../js/megacity.js'), SH = await import('../js/shopping.js');
+  const inM = (x, z) => REGIONS_MEGA.some((r) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1);
+  const res = {};
+  for (const [nm, gx, gz] of [['boulevard', 40, 34], ['boulevard_zuid', 40, 43], ['galleria', 41, 43], ['galleria_oost', 42, 44]]) {
+    const t4 = MC.generateTile(gx, gz), w4 = { vox: t4.vox, H: t4.H, size: T, y0: t4.y0 || 0 }, before4 = sum(t4.vox);
+    let n = 0, inGal = 0; const per = {};
+    for (let cz = 0; cz < 8; cz++) for (let cx = 0; cx < 8; cx++) for (const c of scanChunk(w4, gx * T, gz * T, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, inM, null).cells) {
+      n++; per[c.b] = (per[c.b] || 0) + 1;
+      const G4 = SH.GAL; if (c.x >= G4.x0 + 2 && c.x < G4.x0 + G4.N - 2 && c.z >= G4.z0 + 2 && c.z < G4.z0 + G4.N - 2 && c.y > 121) inGal++;
+    }
+    ok(sum(t4.vox) === before4, 'megatower: scannen veranderde de wereld');
+    res[nm] = { vervangen: n, in_galerij_boven_straat: inGal, blokken: Object.fromEntries(Object.entries(per).map(([k, v]) => [Object.keys(B).find((q) => B[q] === +k), v])) };
+  }
+  R.megatower = res;
+  ok(res.boulevard.vervangen > 1000, 'Grand Boulevard: te weinig vervangen ' + res.boulevard.vervangen);
+  ok(res.galleria.vervangen + res.galleria_oost.vervangen > 300, 'Galleria-voorplein: te weinig vervangen');
+  ok(res.galleria.in_galerij_boven_straat + res.galleria_oost.in_galerij_boven_straat === 0, 'laag vervangt vloeren binnen in de Galleria');
 }
 
 // 19.0: bewonersoverzicht Greenisland per wijk

@@ -14,7 +14,7 @@
 export const LICENSES = { bus: 'Rijbewijs D (bus)', tram: 'Trambrevet', metro: 'Metrobrevet', trein: 'Treinbestuurderslicentie', taxi: 'Taxivergunning', vracht: 'Rijbewijs C (vrachtwagen)', piloot: 'Pilotenbrevet', schip: 'Vaarbewijs' }; // 17.0: drie nieuwe
 export const EXAM_PASS = 60;
 export const wage = (score, served) => Math.round(score * 0.6 + served * 6);
-export const TASK_PAY = { woning: 120, bushalte: 80, park: 100, appartement: 120, plein: 180, station: 250, weg: 140, spoorlijn: 200 };
+export const TASK_PAY = { woning: 120, bushalte: 80, park: 100, appartement: 120, plein: 180, station: 250, weg: 140, spoorlijn: 200, toren: 190 };
 
 const POOL = [
   { id: 'dienst70', text: 'Rond een dienst af met minstens 70 punten', kind: 'shift', min: 70, need: 1, vc: 60, xp: 40 },

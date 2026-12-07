@@ -10,7 +10,7 @@ import { skyAt, makeClouds, SkyDome } from './environment.js';
 import { TILE_INDEX } from './textures.js';
 import { FarView } from './lod.js';
 import { RealSurface } from './realism/surface.js';
-import { REGIONS_GREEN } from './realism/regions.js';
+import { REGIONS_GREEN, REGIONS_MEGA } from './realism/regions.js';
 import { Traffic } from './traffic.js';
 import { Missions } from './missions.js';
 import { Career } from './career.js';
@@ -533,7 +533,7 @@ export class Game {
     if (this.lod) { this.lod.dispose(); this.lod = null; }
     if (this.traffic) { this.traffic.dispose(); this.traffic = null; } if (this.busPax) { this.busPax.dispose(); this.busPax = null; } if (this.travelers) { this.travelers.dispose(); this.travelers = null; }
     this.dropMountain(); this.leaveVehicle();
-    this.mega?.dispose(); this.mega = null; this.seat = null; this.realSurface?.dispose(); this.realSurface = null; this.realGreen = false;
+    this.mega?.dispose(); this.mega = null; this.seat = null; this.realSurface?.dispose(); this.realSurface = null; this.realGreen = false; this.realRegions = null;
     this.under?.dispose(); this.under = null;
     this.ships?.dispose(); this.ships = null; this.aboard = null;
     this.airports?.dispose(); this.airports = null;
@@ -586,8 +586,9 @@ export class Game {
     if (spec.megatower) { const tok = this.megaToken = {}; import('./megaview.js').then((m) => { if (this.megaToken === tok) this.mega = new m.MegaView(this); }).catch((e) => console.error(e)); }
     // TERRANOVA 19.0: herbruikbare realistische laag (js/realism/surface.js) op Greenisland
     this.realSurface?.dispose(); this.realSurface = null; this.realGreen = !!(spec.greenisland || spec.id === 'greenisland' || (meta && (meta.greenisland || meta.id === 'greenisland')));
+    this.realRegions = this.realGreen ? REGIONS_GREEN : spec.megatower ? REGIONS_MEGA : null; // 19.0: ook Megatower City
     // meteen (vóór de eerste chunks), zodat er bij het laden niets opnieuw gemesht hoeft te worden
-    if (this.realGreen && this.settings.realism !== false) try { this.realSurface = new RealSurface(this, REGIONS_GREEN); } catch (e) { console.error(e); this.realSurface = null; }
+    if (this.realRegions && this.settings.realism !== false) try { this.realSurface = new RealSurface(this, this.realRegions); } catch (e) { console.error(e); this.realSurface = null; }
     this.under?.dispose();
     const W = this.world;
     this.under = new Underground(this.scene, {
@@ -1068,9 +1069,9 @@ export class Game {
   // aan- of uitgaat (dan verdwijnen of verschijnen de voxels die hij vervangt)
   // TERRANOVA 19.0: de herbruikbare realistische laag aan/uit (alleen in werelden met gebieden, js/realism/regions.js)
   setRealism(on) {
-    if (!this.realGreen) return;
+    if (!this.realRegions) return;
     if (on && !this.realSurface) {
-      try { this.realSurface = new RealSurface(this, REGIONS_GREEN); } catch (e) { console.error(e); this.realSurface = null; return; }
+      try { this.realSurface = new RealSurface(this, this.realRegions); } catch (e) { console.error(e); this.realSurface = null; return; }
       const b = this.realSurface.bounds(); this.remeshRegion(b.x0, b.z0, b.x1, b.z1);
     } else if (!on && this.realSurface) {
       const b = this.realSurface.bounds(); this.realSurface.dispose(); this.realSurface = null;

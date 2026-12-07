@@ -90,6 +90,7 @@ export class NavGrid {
 // treinen hebben geen deuranimatie, maar staan ook stil aan het perron)
 export function doorsOpen(a) { if (a.player) return !!a.doorsOpen; return (a.v || 0) < 0.1 && !!a.atStop && a.wait > 2.5 && a.wait < (a.dwell || 18) - 1.5; }
 const DRAW_MAX = 128; // zichtbare figuren (instanced; een gezin telt per persoon)
+const LOD_NEAR = 70; // 19.0: verder dan dit één silhouet per persoon (js/travelers.js draw)
 const SHIRT = [0x2f6db5, 0xc0392b, 0x27ae60, 0xf1c40f, 0x8e44ad, 0xe67e22, 0x16a085];
 // reizigerstypes (TERRANOVA 14.2): elk type kiest, loopt en wacht anders
 //   speed     wandeltempo (m/s)            maxWait  zo lang wacht hij op een voertuig, daarna geeft hij het op en loopt weg
@@ -120,7 +121,7 @@ export class Travelers {
     this.jstats = { gestart: 0, aangekomen: 0, opAfstand: 0, zichtbaarWeer: 0, overstappen: 0, ritten: 0, vanuitDeur: 0, vanuitGevel: 0, naarDeur: 0, tickets: 0, gezeten: 0, opgegeven: 0, geenPlan: 0 };
     const mk = (geo, color) => { const m = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color }), DRAW_MAX); m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(DRAW_MAX * 3).fill(1), 3); m.count = 0; m.frustumCulled = false; scene.add(m); return m; };
     this.body = mk(new THREE.BoxGeometry(0.46, 0.66, 0.26).translate(0, 1.2, 0), 0xffffff); this.legs = mk(new THREE.BoxGeometry(0.4, 0.86, 0.22).translate(0, 0.43, 0), 0x22313f); this.head = mk(new THREE.BoxGeometry(0.26, 0.28, 0.26).translate(0, 1.69, 0), 0xe0ac69);
-    this.acc = mk(new THREE.BoxGeometry(1, 1, 1), 0xffffff); this.v2 = new THREE.Vector3(); this.sc = new THREE.Vector3();
+    this.acc = mk(new THREE.BoxGeometry(1, 1, 1), 0xffffff); this.far = mk(new THREE.BoxGeometry(0.44, 1.8, 0.26).translate(0, 0.9, 0), 0xffffff); /* 19.0: verre LOD */ this.v2 = new THREE.Vector3(); this.sc = new THREE.Vector3();
     this.m4 = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.v = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1); this.up = new THREE.Vector3(0, 1, 0); this.c = new THREE.Color();
   }
   typeStats(type) { const T = this.stats.types || (this.stats.types = {}); return T[type] || (T[type] = { verschenen: 0, ingestapt: 0, uitgestapt: 0, opgegeven: 0, paden: 0, treden: 0, grootsteHoogtestap: 0, pauzes: 0, soorten: {} }); }
@@ -474,10 +475,22 @@ export class Travelers {
       }
       } finally { const d = performance.now() - ts0; if (d > 2) this.msMax('st:' + s0 + (t.steps[t.i] && t.steps[t.i].goal ? '/doel' : ''), d); }
     }
-    // tekenen: alleen wie loopt of wacht en dichtbij is
-    let n = 0, na = 0;
+    this.draw(player);
+  }
+  // tekenen: alleen wie loopt of wacht en dichtbij is. 19.0 LOD: tot LOD_NEAR m volledig (romp, benen, hoofd,
+  // accessoire, kinderen); verder (tot 220 m) één silhouet in de kleur van de kleding: 1 instantie i.p.v. 3–10
+  draw(player) {
+    let n = 0, na = 0, nf = 0; const lod = this.stats.lod = { dichtbij: 0, ver: 0 };
     for (const t of this.list) {
-      if (t.done || t.state === 'aan boord' || t.state === 'op afstand' || n >= DRAW_MAX - 3 || Math.hypot(t.x - player.x, t.z - player.z) > 220) continue;
+      const dist = Math.hypot(t.x - player.x, t.z - player.z);
+      if (t.done || t.state === 'aan boord' || t.state === 'op afstand' || n >= DRAW_MAX - 3 || dist > 220) continue;
+      if (dist > LOD_NEAR) {
+        if (nf >= DRAW_MAX) continue;
+        this.q.setFromAxisAngle(this.up, t.sit ? t.sit.yaw : t.yaw); this.v.set(t.sit ? t.sit.x : t.x, t.sit ? t.sit.y - 0.5 : t.y, t.sit ? t.sit.z : t.z);
+        this.m4.compose(this.v, this.q, this.one); this.far.setMatrixAt(nf, this.m4); this.far.setColorAt(nf, this.c.setHex(t.prof.shirt ?? t.shirt)); nf++; lod.ver++;
+        continue;
+      }
+      lod.dichtbij++;
       // zittend op een bank: op de zitting, iets lager
       if (t.sit) { this.q.setFromAxisAngle(this.up, t.sit.yaw); this.v.set(t.sit.x, t.sit.y - 0.5, t.sit.z); }
       else { this.q.setFromAxisAngle(this.up, t.yaw); this.v.set(t.x, t.y, t.z); }
@@ -497,6 +510,7 @@ export class Travelers {
     }
     for (const m of [this.body, this.legs, this.head]) { m.count = n; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; }
     this.acc.count = na; this.acc.instanceMatrix.needsUpdate = true; this.acc.instanceColor.needsUpdate = true;
+    this.far.count = nf; this.far.instanceMatrix.needsUpdate = true; if (this.far.instanceColor) this.far.instanceColor.needsUpdate = true;
   }
   // wachten op een bank (stations, perrons, haltes): een vrije bank binnen 6 m, anders blijven staan
   trySit(t) {

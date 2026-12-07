@@ -104,3 +104,30 @@ export function plantCells(lo, hi, get, seed = 1) {
   }
   return out;
 }
+
+// ── TERRANOVA 19.0: gebogen onderdelen ──
+// ronde (of ovale) muur: de rand van de ellips die in de selectie past, over de hele hoogte; elke laag gesloten
+// (8-buren worden aangevuld tot 4-buren, zodat je er niet tussendoor kijkt of loopt)
+export function* roundWallCells(lo, hi) {
+  const cx = (lo[0] + hi[0]) / 2, cz = (lo[2] + hi[2]) / 2, rx = (hi[0] - lo[0]) / 2 + 0.5, rz = (hi[2] - lo[2]) / 2 + 0.5;
+  const inside = (x, z) => ((x - cx) / rx) ** 2 + ((z - cz) / rz) ** 2 <= 1;
+  for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) for (let x = lo[0]; x <= hi[0]; x++) {
+    if (!inside(x, z)) continue;
+    if (!inside(x + 1, z) || !inside(x - 1, z) || !inside(x, z + 1) || !inside(x, z - 1)) yield [x, y, z];
+  }
+}
+// boog: een kwartcirkel van hoek 1 naar hoek 2 (horizontaal; de hoogte loopt gelijkmatig mee, dus ook een gebogen
+// helling of trap); het middelpunt ligt op (x van hoek 1, z van hoek 2). Aaneengesloten (4-buren).
+export function arcCells(a, b) {
+  const cx = a[0], cz = b[2], rx = b[0] - a[0], rz = a[2] - b[2];
+  const n = Math.max(8, Math.ceil(Math.PI / 2 * Math.max(Math.abs(rx), Math.abs(rz)) * 3));
+  const out = [], seen = new Set();
+  let last = null;
+  const add = (x, y, z) => { const k = x + ',' + y + ',' + z; if (seen.has(k)) return; seen.add(k); out.push([x, y, z]); };
+  for (let i = 0; i <= n; i++) {
+    const t = (i / n) * Math.PI / 2, x = Math.round(cx + rx * Math.sin(t)), z = Math.round(cz + rz * Math.cos(t)), y = Math.round(a[1] + (b[1] - a[1]) * i / n);
+    if (last && last[0] !== x && last[2] !== z) add(x, last[1], last[2]); // hoekje: 4-buren
+    add(x, y, z); last = [x, y, z];
+  }
+  return out;
+}
