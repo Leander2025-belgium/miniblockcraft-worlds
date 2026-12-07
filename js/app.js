@@ -1409,11 +1409,21 @@ $('#sp-share')?.addEventListener('click', () => {
 $('#sp-close')?.addEventListener('click', () => game && game.resume());
 // TERRANOVA 16 fase 6: reisplanner over het geladen OV-net (werelden zonder eigen planner)
 $('#btn-localplan')?.addEventListener('click', async () => {
+  // 19.0: Greenisland heeft metro, tram en bussen buiten het verkeersnet → planner over de echte lijnen (js/greenplan.js)
+  if (game && game.isGreen && game.isGreen()) {
+    const P = await import('./greenplan.js'), W = await import('./greenisland.js');
+    game.greenPlan ||= P.buildGreenGraph(W.LINES, W.BUS_LINES);
+    const names = [...new Set(game.greenPlan.nodes.filter(n => n.kind !== 'bus').map(n => n.name))].sort();
+    $('#lp-to').innerHTML = names.map(n => `<option>${n.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</option>`).join('');
+    $('#lp-out').textContent = `${names.length} stations (trein, metro, tram) op Greenisland.`; game.showOverlay('localplan'); return;
+  }
   if (!game || !game.traffic) return; const m = await import('./localplan.js'), G = m.buildGraph(game.traffic.net); game.localGraph = G;
   $('#lp-to').innerHTML = G.names.map(n => `<option>${n.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))}</option>`).join('') || '<option value="">(geen haltes in de buurt)</option>';
   $('#lp-out').textContent = G.names.length ? `${G.stops.length} haltes geladen.` : 'Geen OV-haltes in het geladen gebied.'; game.showOverlay('localplan');
 });
-$('#lp-go')?.addEventListener('click', async () => { if (!game || !game.localGraph) return; const m = await import('./localplan.js'), r = m.planLocal(game.traffic.net, { x: game.player.pos.x, z: game.player.pos.z }, $('#lp-to').value, game.localGraph); window.__localPlan = r; $('#lp-out').textContent = m.planText(r); });
+$('#lp-go')?.addEventListener('click', async () => {
+  if (game && game.greenPlan && game.isGreen && game.isGreen()) { const P = await import('./greenplan.js'), n = game.greenPlan.nodes.find(q => q.name === $('#lp-to').value); if (!n) return; const r = P.planGreen(game.greenPlan, { x: game.player.pos.x, z: game.player.pos.z }, n); window.__localPlan = r; $('#lp-out').textContent = P.planGreenText(r); return; }
+  if (!game || !game.localGraph) return; const m = await import('./localplan.js'), r = m.planLocal(game.traffic.net, { x: game.player.pos.x, z: game.player.pos.z }, $('#lp-to').value, game.localGraph); window.__localPlan = r; $('#lp-out').textContent = m.planText(r); });
 $('#lp-close')?.addEventListener('click', () => game && game.showOverlay('pause'));
 // TERRANOVA 16 fase 5: scherm Bewoners
 async function showSociety() { if (!game) return; const m = await import('./societyview.js'); $('#soc-dow').value = Number.isInteger(game.settings.dag) ? String(game.settings.dag) : ''; window.__society = await m.renderSociety(game, $('#soc-body')); }

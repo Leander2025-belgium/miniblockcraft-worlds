@@ -703,7 +703,10 @@ function roadColumn(x, z, col, top) {
     const q2 = roadNear(x, z, 16, R); if (q2 && q2.d <= q2.R.hw + 1.2) { const r2 = Math.round(q2.y) - 1; if (Math.abs(r2 - ry) >= 8 && top - r2 > 24) { col[r2] = B.ASPHALT; for (let y = r2 + 1; y <= r2 + 6; y++) col[y] = 0; col[r2 + 7] = B.CONCRETE; } }
     return Math.max(top, ry + 7);
   }
-  if (deep > 24) return -1;
+  if (deep > 24) { // 19.0: deze tunnel gaat hier niet door de kolom, een tweede weg (tunnel) misschien wel
+    const q2 = roadNear(x, z, 16, R); if (q2 && q2.d <= q2.R.hw + 1.2) { const r2 = Math.round(q2.y) - 1; if (top - r2 > 24) { col[r2] = B.ASPHALT; for (let y = r2 + 1; y <= r2 + 6; y++) col[y] = 0; col[r2 + 7] = B.CONCRETE; return Math.max(top, r2 + 7); } }
+    return -1;
+  }
   if (high > 6) { // brug: het deel eronder (straat, gras, spoor) wordt gewoon gebouwd, het brugdek komt erbovenop
     if (q.d > hw + 1.6) return -1;
     return -2 - ry; // signaal voor fillColumn (zie bridgeDeck)
@@ -1398,8 +1401,19 @@ function gcColumn(x, z, col, slope, ctx, h) {
   const gy = Math.round(G + h);
   if (GCm.inStation(x, z)) { for (let y = GCm.GL + 1; y <= Math.max(t, GCm.Y + 20); y++) col[y] = 0; treeKind = 0; const r = GCm.stationColumn(x, z, col); gcTramFan(x, z, col); return r; }
   const yc = GCm.yardColumn(x, z, col, Math.min(gy, t), t, GC_LINES);
-  if (yc >= 0) { treeKind = 0; return yc; }
-  return t;
+  if (yc >= 0) { treeKind = 0; return gcSteps(x, z, col, yc); }
+  return gcSteps(x, z, col, t);
+}
+// 19.0: tredes langs de oost- (tram) en westgevel (bus): de stationsvloer ligt tot 3 blokken boven de straat ernaast,
+// zodat je er alleen uit kon springen; nu loop je over de hele gevellengte in en uit (uitgangen van het tramstation)
+function gcSteps(x, z, col, t) {
+  const o = z - GCm.CZ, d = x > GCm.SB.x1 ? x - GCm.SB.x1 : x < GCm.SB.x0 ? GCm.SB.x0 - x : 0;
+  if (!d || d > 3 || o <= GCm.SB.o0 + 1 || o >= GCm.SB.o1 - 1) return t;
+  let top = GCm.GL + 1; while (top > GCm.GL - 6 && !col[top]) top--;
+  const sy = GCm.GL - d; if (top >= sy || top < GCm.GL - 5) return t; // al hoog genoeg, of te diep (geen gewone straat)
+  for (let y = top + 1; y <= sy; y++) col[y] = B.GRANITE;
+  for (let y = sy + 1; y <= sy + 3; y++) if (col[y] && col[y] !== B.LAMP) return t; // er staat iets: niet aanraken
+  return Math.max(t, sy);
 }
 function fillColumnSurface(x, z, col, slope, ctx, h) {
   if (!ctx.gcInner && GCm.inYard(x) && GCm.inRegion(x, z)) return gcColumn(x, z, col, slope, ctx, h);
@@ -2023,7 +2037,12 @@ function busLineFrom(id, name, kind, pts, ys, lane, stops) {
   const near = new Grid(64); pts.forEach((p, i) => near.add(i, p[0] - 1, p[1] - 1, p[0] + 1, p[1] + 1));
   const idxAt = (x, z) => { let b = 0, bd = 1e18; for (let r = 0; r <= 1; r++) for (const dz of [-64, 0, 64]) for (const dx of [-64, 0, 64]) for (const i of near.at(x + dx, z + dz)) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - z) ** 2; if (d < bd) { bd = d; b = i; } } return b; };
   const laneArr = new Float32Array(L.n);
-  for (let i = 0; i < L.n; i++) { const k = idxAt(L.x[i], L.z[i]); laneArr[i] = lane[k]; if (kind === 'city' || GCm.inRegion(L.x[i], L.z[i])) { L.y[i] = ys[k]; continue; } const q = roadNear(L.x[i], L.z[i], 12); L.y[i] = q ? q.y - 1 : ys[k]; if (q) laneArr[i] = q.R.kind === 'A' ? 5.5 : q.R.hw / 2; } // precies het wegdek en de rijstrook van de weg waarop de bus rijdt
+  for (let i = 0; i < L.n; i++) { const k = idxAt(L.x[i], L.z[i]); laneArr[i] = lane[k]; if (kind === 'city' || GCm.inRegion(L.x[i], L.z[i])) { L.y[i] = ys[k]; continue; } let q = roadNear(L.x[i], L.z[i], 12);
+    if (q) { // 19.0: twee tunnels boven elkaar (zie roadColumn): de tunnel van het eigen tracé
+      const q2 = roadNear(L.x[i], L.z[i], 12, q.R), top = Math.round(G + natural(L.x[i], L.z[i])), r1 = Math.round(q.y) - 1;
+      if (q2 && q2.d <= q2.R.hw + 1.2) { const r2 = Math.round(q2.y) - 1; if (Math.abs(r2 - r1) >= 8 && top - r2 > 24 && top - r1 > 24 && Math.abs(q2.y - 1 - ys[k]) < Math.abs(q.y - 1 - ys[k])) q = q2; }
+    }
+    L.y[i] = q ? q.y - 1 : ys[k]; if (q) laneArr[i] = q.R.kind === 'A' ? 5.5 : q.R.hw / 2; } // precies het wegdek en de rijstrook van de weg waarop de bus rijdt
   L.track = undefined; L.trackAt = (s) => laneArr[L.idx(s)];
   L.findStations();
   for (const st of L.stations) st.y = Math.round(L.at(st.s).y);

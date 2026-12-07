@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { GB } from './geom.js';
 import { B } from '../blocks.js';
-import { M, makeRealMaterial, leafTexture } from './pbr.js';
+import { M, makeRealMaterial, leafTexture, MAX_LAMPS } from './pbr.js';
 import { makeTree, makeTreeLow, SPECIES } from './trees.js';
 
 const C = (r, g, b) => [r, g, b];
@@ -39,13 +39,15 @@ export function scanChunk(w, ox, oz, x0, z0, x1, z1, inRegion, solidAt) {
     if (x >= 0 && z >= 0 && x < size && z < size) { const b = (z * size + x) * H; for (let y = Math.min(H - 1, ref - y0); y >= 0; y--) if (vox[b + y]) return y + y0; return y0 - 1; }
     return solidAt ? (solidAt(ox + x, ref, oz + z) ? ref : solidAt(ox + x, ref - 1, oz + z) ? ref - 1 : ref - 2) : null;
   };
-  const cells = [], hid = [], trees = [];
+  const cells = [], hid = [], trees = [], lamps = [];
   for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
     const wx = ox + x, wz = oz + z;
     if (!inRegion(wx, wz)) continue;
     const base = (z * size + x) * H;
     let top = -1; for (let y = H - 1; y >= 0; y--) if (vox[base + y]) { top = y; break; }
     if (top < 0) continue;
+    // 19.0: straatlantaarn (LAMP-blok bovenaan een paal) → lichtplas op de straat bij nacht
+    if (vox[base + top] === B.LAMP) lamps.push({ x: wx + 0.5, y: top + y0 + 0.4, z: wz + 0.5 });
     // voxelboom: stam op een vaste ondergrond → één echte boom, stam en bladeren in een straal van 4 verbergen
     let ly = -1;
     for (let y = 1; y <= top; y++) if (LOGS.has(vox[base + y]) && !LOGS.has(vox[base + y - 1]) && vox[base + y - 1] && !LEAVES.has(vox[base + y - 1])) { ly = y; break; }
@@ -81,7 +83,7 @@ export function scanChunk(w, ox, oz, x0, z0, x1, z1, inRegion, solidAt) {
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = colTop(x + dx, z + dz, y); if (t != null && t < y) sides.push([dx, dz, Math.max(t + 1, y - 1)]); }
     cells.push({ x: wx, z: wz, y, b, sides, line: b === B.LINE_WHITE });
   }
-  return { cells, hid, trees };
+  return { cells, hid, trees, lamps };
 }
 
 export class RealSurface {
@@ -90,11 +92,15 @@ export class RealSurface {
     this.g = g; this.regions = regions;
     const U = g.matOpaque.uniforms;
     this.leafTex = leafTexture();
-    this.mat = makeRealMaterial(U, {});
-    this.matDecal = makeRealMaterial(U, {}); this.matDecal.polygonOffset = true; this.matDecal.polygonOffsetFactor = -2; this.matDecal.polygonOffsetUnits = -4;
-    this.matLeaf = makeRealMaterial(U, { leafMap: this.leafTex, side: THREE.DoubleSide });
-    this.matSurf = makeRealMaterial(U, {}); this.matSurf.polygonOffset = true; this.matSurf.polygonOffsetFactor = -1; this.matSurf.polygonOffsetUnits = -2;
+    // 19.0: lantaarns uit de voxels (de dichtstbijzijnde MAX_LAMPS) verlichten de straat bij nacht
+    this.lampU = { value: Array.from({ length: MAX_LAMPS }, () => new THREE.Vector4()) }; this.lampNU = { value: 0 };
+    const sh = { lampP: this.lampU, lampN: this.lampNU };
+    this.mat = makeRealMaterial(U, sh);
+    this.matDecal = makeRealMaterial(U, sh); this.matDecal.polygonOffset = true; this.matDecal.polygonOffsetFactor = -2; this.matDecal.polygonOffsetUnits = -4;
+    this.matLeaf = makeRealMaterial(U, { ...sh, leafMap: this.leafTex, side: THREE.DoubleSide });
+    this.matSurf = makeRealMaterial(U, sh); this.matSurf.polygonOffset = true; this.matSurf.polygonOffsetFactor = -1; this.matSurf.polygonOffsetUnits = -2;
     this.group = new THREE.Group(); this.group.name = 'realism-surface'; g.scene.add(this.group);
+    this.chunkLamps = new Map(); // chunk-mesh → lantaarns
     this.chunkTrees = new Map(); // chunk-mesh → bomen; weg zodra de chunk uit de scène is
     this.treesDirty = true; this.treeT = 0; this.stats = { chunks: 0, cells: 0, trees: 0 };
     this.models = SPECIES.map((_, sp) => ({ hi: makeTree(sp, 17 + sp), lo: makeTreeLow(sp, 17 + sp) }));
@@ -112,7 +118,7 @@ export class RealSurface {
     if (!this.touches(src, x0, z0, x1, z1)) return null;
     const W = this.g.world;
     const r = scanChunk(src.w, src.ox, src.oz, x0, z0, x1, z1, (x, z) => this.inRegion(x, z), (x, y, z) => (W.tileAt(x, z) ? !!W.get(x, y, z) : null));
-    if (!r.cells.length && !r.trees.length) return { hid: r.hid, mesh: null };
+    if (!r.cells.length && !r.trees.length && !r.lamps.length) return { hid: r.hid, mesh: null };
     const gb = new GB(), deco = new GB();
     // per rij doorlopende stukken met hetzelfde materiaal en dezelfde hoogte samenvoegen (minder hoekpunten)
     r.cells.sort((a, b) => a.z - b.z || a.y - b.y || a.x - b.x);
@@ -139,6 +145,7 @@ export class RealSurface {
     mesh.name = 'realism-surface-chunk'; mesh.visible = gb.nv > 0; mesh.layers.enable(1); mesh.renderOrder = -1;
     if (deco.nv) { const d = new THREE.Mesh(deco.build(), this.matDecal); d.name = 'markering'; d.renderOrder = 0; mesh.add(d); mesh.geometry.addEventListener('dispose', () => d.geometry.dispose()); }
     if (r.trees.length) { this.chunkTrees.set(mesh, r.trees); this.treesDirty = true; }
+    if (r.lamps.length) this.chunkLamps.set(mesh, r.lamps);
     this.stats.chunks++; this.stats.cells += r.cells.length;
     return { hid: r.hid, mesh };
   }
@@ -167,6 +174,7 @@ export class RealSurface {
     let gone = false; for (const m of this.chunkTrees.keys()) if (!m.parent) { gone = true; break; }
     if (this.treesDirty || gone) this.rebuildTrees();
     const cam = this.g.camera.position;
+    this.updateLamps(cam);
     for (const S of this.treeSets || []) {
       let a = 0, b = 0;
       for (const t of S.list) {
@@ -176,6 +184,15 @@ export class RealSurface {
       for (const m of S.near) { m.count = a; m.instanceMatrix.needsUpdate = true; }
       for (const m of S.far) { m.count = b; m.instanceMatrix.needsUpdate = true; }
     }
+  }
+
+  // de dichtstbijzijnde lantaarns als lichtpunten (zelfde shader als Megatower Plaza)
+  updateLamps(cam) {
+    const all = [];
+    for (const [m, list] of this.chunkLamps) { if (!m.parent) { this.chunkLamps.delete(m); continue; } for (const l of list) all.push([l, (l.x - cam.x) ** 2 + (l.z - cam.z) ** 2]); }
+    all.sort((a, b) => a[1] - b[1]);
+    const L = all.slice(0, MAX_LAMPS); L.forEach(([l], i) => this.lampU.value[i].set(l.x, l.y, l.z, 1));
+    this.lampNU.value = L.length; this.stats.lamps = all.length;
   }
 
   dispose() {

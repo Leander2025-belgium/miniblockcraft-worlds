@@ -5,4 +5,6 @@
 export const REGIONS_GREEN = [
   // Grand Shopping Boulevard (Munkbay): rijweg, tram, fietspad, stoepen en terrassen tot aan de gevels
   { name: 'Grand Shopping Boulevard', x0: 129240, x1: 131161, z0: 27906, z1: 27956 },
+  // 19.0: rondom Munkbay Grand Central (stationsgebouw ± 60 m; in de hal zelf vervangt de laag niets: het dek ligt erboven)
+  { name: 'Munkbay Grand Central stationsplein', x0: 130222, x1: 130779, z0: 27290, z1: 27710 },
 ];

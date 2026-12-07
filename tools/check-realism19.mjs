@@ -21,11 +21,12 @@ const inR = (x, z) => REGIONS_GREEN.some((r) => x >= r.x0 && x < r.x1 && z >= r.
 const tx = Math.floor(130000 / T), tz = Math.floor(27930 / T);
 const tile = GI.generateTile(tx, tz), w = { vox: tile.vox, H: tile.H, size: T, y0: tile.y0 };
 const ox = tx * T, oz = tz * T, before = sum(tile.vox);
-let cells = 0, hid = 0, trees = 0, perB = {}; const rest = {};
+let cells = 0, hid = 0, trees = 0, lamps = 0, perB = {}; const rest = {};
 const all = [];
 for (let cz = 0; cz < 8; cz++) for (let cx = 0; cx < 8; cx++) {
   const r = scanChunk(w, ox, oz, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, inR, null);
-  cells += r.cells.length; hid += r.hid.length; trees += r.trees.length;
+  cells += r.cells.length; hid += r.hid.length; trees += r.trees.length; lamps += r.lamps.length;
+  for (const l of r.lamps) ok(tile.vox[((l.z - 0.5 - oz) * T + (l.x - 0.5 - ox)) * tile.H + Math.floor(l.y - tile.y0)] === B.LAMP, 'lantaarn zonder LAMP-blok');
   for (const c of r.cells) { perB[c.b] = (perB[c.b] || 0) + 1; all.push(c); }
   if (process.env.REST) { const seen = new Set(r.cells.map((c) => c.x + ',' + c.z)); for (let z = cz * 16; z < cz * 16 + 16; z++) for (let x = cx * 16; x < cx * 16 + 16; x++) { if (!inR(ox + x, oz + z) || seen.has(ox + x + ',' + (oz + z))) continue; let t = tile.H - 1; while (t > 0 && !tile.vox[(z * T + x) * tile.H + t]) t--; const b = tile.vox[(z * T + x) * tile.H + t]; rest[b] = (rest[b] || 0) + 1; } }
   for (const i of r.hid) {
@@ -36,11 +37,12 @@ for (let cz = 0; cz < 8; cz++) for (let cx = 0; cx < 8; cx++) {
 if (process.env.REST) console.log('rest', Object.fromEntries(Object.entries(rest).map(([k, v]) => [Object.keys(B).find((n) => B[n] === +k), v])));
 ok(sum(tile.vox) === before, 'scannen veranderde de wereldgegevens');
 let streetCols = 0; for (let z = 0; z < T; z++) for (let x = 0; x < T; x++) if (inR(ox + x, oz + z)) streetCols++;
-R.tegel = [tx, tz]; R.kolommen_in_gebied = streetCols; R.vervangen = cells; R.verborgen = hid; R.bomen = trees;
+R.tegel = [tx, tz]; R.kolommen_in_gebied = streetCols; R.vervangen = cells; R.verborgen = hid; R.bomen = trees; R.lantaarns = lamps;
 R.per_blok = Object.fromEntries(Object.entries(perB).map(([k, v]) => [Object.keys(B).find((n) => B[n] === +k), v]));
 ok(cells > 3000, `te weinig vervangen: ${cells}/${streetCols} (rest = gevels, rails, terrassen, binnenplaatsen)`);
 ok(perB[B.SIDEWALK] > 100 && perB[B.ASPHALT] > 100, 'stoep of asfalt ontbreekt');
 ok(!all.some((c) => c.b === B.METAL), 'rails vervangen');
+ok(lamps >= 4, 'boulevard bij nacht: te weinig lantaarns gevonden: ' + lamps);
 
 // bouwmodus: blok weghalen, blok erop, tegel neerzetten
 const H = tile.H, idx = (x, y, z) => (z * T + x) * H + (y - tile.y0);
@@ -89,6 +91,19 @@ ok(sum(tile.vox) === before, 'testbewerkingen niet hersteld');
   ok(P.dirty, 'plaza: laag niet als vuil gemarkeerd na bewerking');
   w2.vox[i] = old;
   R.plaza_bewerking = 'gemarkeerd: ' + !!(P.edited && P.edited[wz * PD.N + wx]);
+}
+
+// 19.0: stationsplein Munkbay Grand Central: buiten wel vervangen, in de hal (onder het spoordek) niets
+{
+  const GCm = await import('../js/greenisland-gc.js');
+  let n = 0, inside = 0;
+  for (const [gx, gz] of [[1018, 213], [1020, 213], [1018, 218]]) {
+    const t3 = GI.generateTile(gx, gz), w3 = { vox: t3.vox, H: t3.H, size: T, y0: t3.y0 };
+    for (let cz = 0; cz < 8; cz++) for (let cx = 0; cx < 8; cx++) for (const c of scanChunk(w3, gx * T, gz * T, cx * 16, cz * 16, cx * 16 + 16, cz * 16 + 16, inR, null).cells) { n++; if (GCm.inStation(c.x, c.z) && c.y < GCm.Y) inside++; }
+  }
+  R.stationsplein = { vervangen: n, in_de_hal: inside };
+  ok(n > 500, 'stationsplein Grand Central: te weinig vervangen (' + n + ')');
+  ok(inside === 0, 'realistische laag vervangt vloer in de stationshal: ' + inside);
 }
 
 // 19.0: bewonersoverzicht Greenisland per wijk

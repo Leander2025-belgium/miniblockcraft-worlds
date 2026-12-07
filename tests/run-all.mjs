@@ -41,6 +41,7 @@ const checks = [
   ['19.0: herbruikbare realistische laag (Greenisland-boulevard) volgt de voxels en bouwmodus; Plaza-bewerkingen niet meer overschilderd', 'tools/check-realism19.mjs'],
   ['19.0: Greenisland interieurs (Grand Mall: supermarkt, kleding, elektronica, restaurants, bioscoopfoyer; hotelkamertypes)', 'tools/check-gi19-interiors.mjs'],
   ['19.0: savegamemigratie Greenisland v13 → v14 (back-ups, niets overschreven)', 'tools/check-mig19.mjs'],
+  ['19.0: Munkbay Grand Central: tramuitgangen, metro M2/M4–M7 vrijprofiel, reistest via Grand Central', 'tools/check-gc19.mjs'],
 ];
 let fail = 0;
 for (const [name, file, extra] of checks) {
