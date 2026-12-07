@@ -1,5 +1,28 @@
 # Changelog
 
+## TERRANOVA 19.0 — ONTWIKKELVERSIE · 2026-12-07a — branch `terranova-19` (ronde 1)
+- Herbruikbare realistische laag per chunk (`js/realism/surface.js`), eerst op de Grand Shopping Boulevard (Munkbay):
+  tegels, kasseien, asfalt, fietspad, markering, bomen met LOD; bouwmodus-veilig (weggehaalde blokken verdwijnen ook
+  uit de laag). Megatower Plaza herkent bewerkte cellen.
+- Grand Mall: supermarkt, kleding, elektronica, restaurants met keuken, foodcourt, bioscoopfoyer en twee zalen.
+  Strandhotels: lobby en kamertypes standaard/twin/suite met badkamer.
+- Bewonersoverzicht ook op Greenisland, met tabel per wijk.
+- Bergwegen: gestapelde tunnels worden allebei uitgeboord (buswaarschuwingen 215 → 152).
+- Greenisland-generator 13 → 14 met back-up `@v13` van bewerkte tegels (niets overschreven).
+- Tests: `check-realism19`, `check-gi19-interiors`, `check-mig19`. Open taken: zie `docs/terranova-19.md`.
+
+### Ronde 2
+- Realistische laag ook op het stationsplein van Munkbay Grand Central en in Megatower City (Grand Boulevard,
+  Galleria-voorplein); lantaarns uit de voxels geven lichtplassen bij nacht.
+- Grand Central: tredes langs de oost- en westgevel (langste looproute van een tramperron naar buiten 161 → 57 m);
+  metro M2/M4–M7 gecontroleerd (0 blokkades); reisplanner over de echte lijnen (`js/greenplan.js`), ook in het spel.
+- Bussen: gestapelde bergtunnels, buswaarschuwingen 215 → 116.
+- LOD: reizigers vanaf 70 m als silhouet (470 → 150 instanties voor dezelfde menigte).
+- Bouwmodus: ronde/ovale muur (Shift+K) en boog (Shift+L); carrière: bouwopdracht *Ronde uitkijktoren* (ViridCoin).
+- Geluid: gemurmel op drukke plekken van Greenisland. Prestatietest: scènes Grand Boulevard (overdag/nacht).
+- Tests: `check-gc19`, `check-lod19`, `check-build19`, `check-carriere19`, `check-audio19`; browsertests kunnen zonder
+  aparte server (`DISK=1`).
+
 ## TERRANOVA 18.0 (ontwikkelversie) · 2026-12-03 — branch `terranova-18` (ronde 1: stap 1–3)
 - Hybride renderer (`js/realism/`): realistische geometrie met een PBR-achtig materiaal dat het licht, de schaduw,
   de mist en het weer van de voxelwereld deelt; vervangen voxels worden alleen tijdens het meshen verborgen

@@ -15,6 +15,8 @@ const SHOTS = process.env.SHOTS;
   const errs = []; p.on('pageerror', e => errs.push('PAGE ' + e.message));
   await p.route('**/three.module.js', r => r.fulfill({ body: fs.readFileSync(THREE_PATH), contentType: 'application/javascript' }));
   await p.route(/tile\.openstreetmap|nominatim|overpass|elevation-tiles/, r => r.abort());
+  // 19.0: zonder aparte server (DISK=1): de bestanden rechtstreeks van schijf, zoals tools/shots-gir.cjs
+  if (process.env.DISK) await p.route('http://localhost:8765/**', r => { let f = decodeURIComponent(new URL(r.request().url()).pathname); if (f.endsWith('/')) f += 'index.html'; const fp = f.endsWith('three.module.js') ? THREE_PATH : path.join(__dirname, '../..', f); if (!fs.existsSync(fp)) return r.fulfill({ status: 404, body: '' }); r.fulfill({ body: fs.readFileSync(fp), contentType: ({ html: 'text/html', js: 'application/javascript', json: 'application/json', css: 'text/css', png: 'image/png', svg: 'image/svg+xml' })[fp.split('.').pop()] || 'application/octet-stream' }); });
   await p.goto('http://localhost:8765/#debug');
   await p.evaluate(() => localStorage.setItem('blokstad-settings', JSON.stringify({ weather: 'clear', weatherSet: true, hour: 14, cycle: false, quality: 'fast', shadows: false, view: 64, auto: false })));
   await p.reload();

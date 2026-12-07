@@ -39,6 +39,8 @@ export const TASKS = [
   { id: 'weg', name: 'Leg een weg aan', level: 2, xp: 140, desc: 'Minstens 150 blokken asfalt met een middenstreep, stoepen aan beide kanten en 2 lantaarns.' },
   { id: 'spoorlijn', name: 'Leg een spoorlijn aan', level: 3, xp: 200, desc: 'Minstens 120 blokken ballast en 80 blokken spoorstaaf (metaal) op de ballast.' },
   { id: 'station', name: 'Bouw een station', level: 4, xp: 220, desc: 'Een overdekt perron van minstens 30 m² met een ticketautomaat, een bord en 2 banken.' },
+  // TERRANOVA 19.0: gebogen onderdelen in de bouwmodus (Shift+K ronde muur, Shift+L boog)
+  { id: 'toren', name: 'Bouw een ronde uitkijktoren', level: 3, xp: 180, desc: 'Een ronde ruimte (ronde muur, Shift+K) van minstens 12 m² met een deur, muren van minstens 8 blokken hoog en een ladder naar boven.' },
 ];
 // zoekgebied rond de speler, alleen blokken die de speler zelf zette
 function region(career, p, r = 24, h = 14) {
@@ -115,6 +117,17 @@ export function checkTask(career, id) {
   } else if (id === 'spoorlijn') {
     const rails = P.filter(q => q.b === B.METAL && get(q.x, q.y - 1, q.z) === B.BALLAST).length;
     need(n(new Set([B.BALLAST])) >= 120, `${n(new Set([B.BALLAST]))} van 120 blokken ballast`); need(rails >= 80, `${rails} van 80 spoorstaven op ballast`);
+  } else if (id === 'toren') {
+    const rs = rooms(get, solid, P), best = rs.sort((a, b) => b.area - a.area)[0];
+    if (!need(best && best.area >= 12, 'geen dichte ruimte van minstens 12 m² gevonden (ronde muur rondom, vloer)')) return R;
+    const xs = best.cells.map(c => c[0]), zs = best.cells.map(c => c[1]), box = (Math.max(...xs) - Math.min(...xs) + 1) * (Math.max(...zs) - Math.min(...zs) + 1), fill = best.area / box;
+    // een cirkel vult π/4 ≈ 0,79 van zijn vierkant; een rechthoekige kamer 1,0
+    R.toren = { m2: best.area, rond: Math.round(fill * 100) + '%', deuren: best.doors };
+    need(fill > 0.55 && fill < 0.92, 'de ruimte is niet rond (gebruik de ronde muur, Shift+K)');
+    need(best.doors >= 1, 'geen deur in de muur');
+    const top = P.reduce((m, q) => Math.max(m, q.y), -1e9); R.toren.hoogte = top - best.y;
+    need(top - best.y >= 8, `muren ${top - best.y} van 8 blokken hoog`);
+    need(P.some(q => q.b === B.LADDER), 'geen ladder naar boven');
   } else if (id === 'station') {
     const floor = P.filter(q => PAVE.has(q.b) || q.b === B.CONCRETE || q.b === B.LINE_YELLOW), covered = floor.filter(q => [3, 4, 5, 6].some(dy => solid(q.x, q.y + dy, q.z)));
     need(covered.length >= 30, `${covered.length} van 30 m² overdekt perron`); need(has([B.TICKET]), 'geen ticketautomaat'); need(has([B.SIGN]), 'geen bord'); need(n(BENCH) >= 2, 'minder dan 2 banken');

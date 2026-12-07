@@ -191,6 +191,17 @@ export class Builder {
     this.lastWorld = { kind, cellen: cells.length };
     this.run(cells[Symbol.iterator](), null, cells.length, box, (n) => this.g.toast(`${label}: ${n} blokken`));
   }
+  // 19.0: gebogen onderdelen (js/worldtools.js): ronde/ovale muur in de selectie (Shift+K), boog van ① naar ② (Shift+L)
+  curve(kind) {
+    if (this.job) return this.g.toast('Even geduld: de vorige bewerking is nog bezig');
+    if (!this.a || !this.b) return this.g.toast('Kies eerst twee hoeken (① en ②)');
+    const a = this.a, b = this.b, blk = this.g.hotbar[this.g.slot];
+    const lo = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])], hi = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])];
+    const cells = kind === 'round' ? [...WT.roundWallCells(lo, hi)] : WT.arcCells(a, b);
+    if (cells.length > MAXVOL) return this.g.toast('Te groot: kies een kleiner stuk');
+    this.lastCurve = { kind, cellen: cells.length };
+    this.run(cells[Symbol.iterator](), blk, cells.length, [lo, hi], (n) => this.g.toast(`${kind === 'round' ? '⭕ Ronde muur' : '◜ Boog'}: ${n} blokken ${BLOCKS[blk].name}`));
+  }
   // spiegelen van wat je gekopieerd hebt: links-rechts (x) of voor-achter (z)
   mirror(axis = 'x') {
     const c = this.clip; if (!c) return this.g.toast('Eerst iets kopiëren of een blauwdruk kiezen');
@@ -297,6 +308,8 @@ export class Builder {
     if (c === 'KeyY' || (c === 'KeyZ' && e.shiftKey)) { this.redo(); return true; }
     if (c === 'KeyB') { this.toggle(); return true; }
     if (!this.on) return false;
+    if (c === 'KeyK' && e.shiftKey) { this.curve('round'); return true; } // 19.0: ronde muur
+    if (c === 'KeyL' && e.shiftKey) { this.curve('arc'); return true; }   // 19.0: boog (kwartcirkel)
     if (c === 'Enter' || c === 'NumpadEnter') { this.fill('fill'); return true; }
     if (c === 'KeyK') { this.fill('walls'); return true; }
     if (c === 'Delete' || c === 'Backspace') { this.fill('clear'); return true; }
@@ -359,7 +372,7 @@ export class Builder {
     on('bb-c1', () => this.corner(1)); on('bb-c2', () => this.corner(2));
     on('bb-fill', () => this.fill('fill')); on('bb-walls', () => this.fill('walls')); on('bb-clear', () => this.fill('clear'));
     on('bb-copy', () => this.copy()); on('bb-paste', () => this.paste()); on('bb-rot', () => this.rotate());
-    on('bb-floor', () => this.floor()); on('bb-room', () => this.room()); on('bb-line', () => this.line()); on('bb-mirror', () => this.mirror('x'));
+    on('bb-floor', () => this.floor()); on('bb-room', () => this.room()); on('bb-line', () => this.line()); on('bb-mirror', () => this.mirror('x')); on('bb-round', () => this.curve('round')); on('bb-arc', () => this.curve('arc'));
     on('bb-save', () => this.saveBlueprint()); on('bb-list', () => this.showList());
     for (const k of ['road', 'rail', 'path', 'flat', 'hill', 'plant']) on('bb-' + k, () => this.world(k));
     on('bb-undo', () => this.undo()); on('bb-redo', () => this.redo()); on('bb-exit', () => this.toggle(false));

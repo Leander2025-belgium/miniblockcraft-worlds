@@ -1,6 +1,7 @@
 // TERRANOVA (vroeger Blokstad) service worker: altijd de nieuwste versie van de game (eerst online kijken),
 // en een bewaarde kopie gebruiken als er geen internet is.
 const CACHE = 'blokstad-v3'; // naam niet wijzigen: dan zou de offline kopie van spelers verdwijnen
+// versie 2026-12-07a (TERRANOVA 19.0 ontwikkelversie): een gewijzigd bestand laat de browser deze worker vernieuwen
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {

@@ -15,7 +15,7 @@ import { TONE_GLSL } from '../materials.js';
 // materiaal-id's (attribuut aM.x)
 export const M = {
   PLAIN: 0, PAVING: 1, ASPHALT: 2, CONCRETE: 3, METAL: 4, BARK: 5, LEAVES: 6, WATER: 7, LAMP: 8, WOOD: 9,
-  SOIL: 10, BUSH: 11, POLISHED: 12, GRATE: 13, JET: 14, CURB: 15,
+  SOIL: 10, BUSH: 11, POLISHED: 12, GRATE: 13, JET: 14, CURB: 15, SLAB: 16, SETT: 17,
 };
 
 export const MAX_LAMPS = 12;
@@ -281,6 +281,23 @@ void main() {
     float slot = step(0.55, fract(r * 7.0)) * step(0.3, r) * step(r, 0.96);
     if (slot > 0.5) alb = vec3(0.08, 0.06, 0.04);
     metal = 0.6; rough = 0.55;
+  } else if (mid == 16.0 || mid == 17.0) {
+    // ---- TERRANOVA 19.0: generieke stoeptegels (16, 0,6 × 0,6 m, halfsteens) en kasseien (17, 0,22 × 0,15 m);
+    // kleur uit aCol, zodat elk wereld zijn eigen steen kan kiezen (js/realism/surface.js) ----
+    porous = 1.0;
+    vec2 q = mid == 16.0 ? wxz / 0.6 : vec2(wxz.x / 0.22, wxz.y / 0.15);
+    q.x += mod(floor(q.y), 2.0) * 0.5;
+    vec2 id = floor(q);
+    float v = h2(id + 7.3);
+    alb *= (mid == 16.0 ? 0.92 + 0.14 * v : 0.78 + 0.4 * v) * (0.93 + 0.12 * fbm(wxz * 0.3));
+    float sp = h2(floor(wxz * 34.0));
+    alb *= mix(1.0, 0.86 + 0.24 * sp, detail * 0.5);
+    rough = mid == 16.0 ? 0.8 : 0.7;
+    float j = joint(q, mid == 16.0 ? 0.025 : 0.09) * mix(0.35, 1.0, detail);
+    alb = mix(alb, alb * 0.5, j * 0.8);
+    rough = mix(rough, 0.95, j);
+    cavity = 1.0 - j * 0.35;
+    if (fx > 0.5 && mid == 17.0) { vec2 f = fract(q) - 0.5; n = normalize(n + vec3(f.x, 0.0, f.y) * 0.5 * detail); } // bolle kasseien
   } else if (mid == 14.0) {
     // ---- waterstraal: half doorzichtig, stromend ----
     float s = vnoise(vec2(vUv.x * 6.0, vUv.y * 8.0 - time * 6.0));

@@ -10,6 +10,10 @@ import { audioCtx, bus, setMuffle } from './sound.js';
 import { BLOCKS } from './blocks.js';
 import { caption } from './a11y.js';
 
+// 17.0/19.0: plekken met gemurmel van mensen (stationshallen, galerijen, winkels, restaurants); 19.0 ook Greenisland:
+// Grand Mall, Munkbay Central (Grand Central), stations en haltes, strandhotels (lobby)
+export const BUSY_PLACE = /stationshal|galerij|Galleria|Boulevard|perron|Restaurant|Café|Snelbuffet|Tramstation|Metro M2|Grand Mall|Munkbay Central|Grand Central|^Station |Resort|Hotel|Bioscoop|Foodcourt/;
+export const placeBusy = (place) => (BUSY_PLACE.test(place || '') ? 1 : 0);
 let nb = null;
 function noiseBuf(a) {
   if (nb) return nb;
@@ -177,7 +181,7 @@ export class Soundscape {
     // 17.0: gemurmel in station, galerijen, winkels en restaurants (luider op drukke uren), zoem in de hyperloop,
     // vliegtuigen in de verte aan de luchthaven
     const place = (g.ui && g.ui.place && g.ui.place.textContent) || '';
-    const busy = /stationshal|galerij|Galleria|Boulevard|perron|Restaurant|Café|Snelbuffet|Tramstation|Metro M2/.test(place) ? 1 : 0;
+    const busy = placeBusy(place);
     const rush = Math.min(1, 0.25 + 0.75 * Math.max(Math.exp(-(((hour - 8.3) / 1.6) ** 2)), Math.exp(-(((hour - 12.8) / 1.5) ** 2)), Math.exp(-(((hour - 18) / 2.2) ** 2))));
     const mm = this.loop('murmur', (a2) => this.murmurLoop(a2));
     if (mm) mm.gn.gain.setTargetAtTime(busy ? 0.05 * rush : 0, a.currentTime, 0.6);

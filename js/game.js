@@ -9,6 +9,8 @@ import { districtAt, GROUND } from './city.js';
 import { skyAt, makeClouds, SkyDome } from './environment.js';
 import { TILE_INDEX } from './textures.js';
 import { FarView } from './lod.js';
+import { RealSurface } from './realism/surface.js';
+import { REGIONS_GREEN, REGIONS_MEGA } from './realism/regions.js';
 import { Traffic } from './traffic.js';
 import { Missions } from './missions.js';
 import { Career } from './career.js';
@@ -531,7 +533,7 @@ export class Game {
     if (this.lod) { this.lod.dispose(); this.lod = null; }
     if (this.traffic) { this.traffic.dispose(); this.traffic = null; } if (this.busPax) { this.busPax.dispose(); this.busPax = null; } if (this.travelers) { this.travelers.dispose(); this.travelers = null; }
     this.dropMountain(); this.leaveVehicle();
-    this.mega?.dispose(); this.mega = null; this.seat = null;
+    this.mega?.dispose(); this.mega = null; this.seat = null; this.realSurface?.dispose(); this.realSurface = null; this.realGreen = false; this.realRegions = null;
     this.under?.dispose(); this.under = null;
     this.ships?.dispose(); this.ships = null; this.aboard = null;
     this.airports?.dispose(); this.airports = null;
@@ -582,6 +584,11 @@ export class Game {
     // Megatower: liften, deurbladen, kamernamen
     this.mega?.dispose(); this.mega = null; this.seat = null;
     if (spec.megatower) { const tok = this.megaToken = {}; import('./megaview.js').then((m) => { if (this.megaToken === tok) this.mega = new m.MegaView(this); }).catch((e) => console.error(e)); }
+    // TERRANOVA 19.0: herbruikbare realistische laag (js/realism/surface.js) op Greenisland
+    this.realSurface?.dispose(); this.realSurface = null; this.realGreen = !!(spec.greenisland || spec.id === 'greenisland' || (meta && (meta.greenisland || meta.id === 'greenisland')));
+    this.realRegions = this.realGreen ? REGIONS_GREEN : spec.megatower ? REGIONS_MEGA : null; // 19.0: ook Megatower City
+    // meteen (vóór de eerste chunks), zodat er bij het laden niets opnieuw gemesht hoeft te worden
+    if (this.realRegions && this.settings.realism !== false) try { this.realSurface = new RealSurface(this, this.realRegions); } catch (e) { console.error(e); this.realSurface = null; }
     this.under?.dispose();
     const W = this.world;
     this.under = new Underground(this.scene, {
@@ -760,7 +767,7 @@ export class Game {
         if (now - F.used < 4000) continue;
         I.full.delete(sct);
         this.queue = this.queue.filter(q => !(q[0] === t && q[3] === 'full' && q[4] === sct));
-        for (const [k, c] of this.chunks) if (c.src === t && c.kind === 'full' && c.sec === sct) { for (const m of [c.o, c.t, c.uo, c.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.chunks.delete(k); }
+        for (const [k, c] of this.chunks) if (c.src === t && c.kind === 'full' && c.sec === sct) { for (const m of [c.o, c.t, c.uo, c.ut, c.rm]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.chunks.delete(k); }
       }
     }
   }
@@ -792,7 +799,7 @@ export class Game {
     src.dead = true;
     for (const [k, c] of this.chunks) {
       if (c.src !== src) continue;
-      for (const m of [c.o, c.t, c.uo, c.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
+      for (const m of [c.o, c.t, c.uo, c.ut, c.rm]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
       this.chunks.delete(k);
     }
   }
@@ -808,7 +815,7 @@ export class Game {
   tileBytes(src) {
     if (src.bytes) return src.bytes;
     let b = src.w.vox ? src.w.vox.length : (src.rle ? src.rle.length : 0);
-    for (const c of this.chunks.values()) if (c.src === src) for (const m of [c.o, c.t, c.uo, c.ut]) if (m) b += m.geometry.index ? m.geometry.index.count * 4 + m.geometry.attributes.position.count * 36 : 0;
+    for (const c of this.chunks.values()) if (c.src === src) for (const m of [c.o, c.t, c.uo, c.ut, c.rm]) if (m) b += m.geometry.index ? m.geometry.index.count * 4 + m.geometry.attributes.position.count * 36 : 0;
     if (src.ready) src.bytes = b;
     return b;
   }
@@ -963,7 +970,7 @@ export class Game {
   clearChunks() {
     if (!this.chunks) return;
     for (const c of this.chunks.values()) {
-      for (const m of [c.o, c.t, c.uo, c.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
+      for (const m of [c.o, c.t, c.uo, c.ut, c.rm]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
     }
     this.chunks.clear();
   }
@@ -980,12 +987,15 @@ export class Game {
     }
     const key = src.key + ':' + (cz * src.w.nc + cx) + (kind === 'shell' ? ':s' + sct : kind === 'full' ? ':f' + sct : '');
     const old = this.chunks.get(key);
-    if (old) for (const m of [old.o, old.t, old.uo, old.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
+    if (old) for (const m of [old.o, old.t, old.uo, old.ut, old.rm]) if (m) { this.scene.remove(m); m.geometry.dispose(); }
     let out, lo = null;
     const ug = kind ? null : this.underSplit(src, cx, cz);
     // TERRANOVA 18.0 (hybride renderer): voxels die de realistische laag vervangt (bv. bestrating van Megatower Plaza)
     // tijdens het meshen even op 0 zetten en daarna terugzetten: alleen de weergave verandert, nooit de wereldgegevens
-    const hid = !kind && this.realHide ? this.realHide(src, cx * CS, cz * CS, Math.min(src.w.size, cx * CS + CS), Math.min(src.w.size, cz * CS + CS)) : null;
+    let hid = !kind && this.realHide ? this.realHide(src, cx * CS, cz * CS, Math.min(src.w.size, cx * CS + CS), Math.min(src.w.size, cz * CS + CS)) : null;
+    // TERRANOVA 19.0: herbruikbare realistische laag (js/realism/surface.js), per chunk uit de huidige voxels afgeleid
+    const rc = !kind && this.realSurface ? this.realSurface.chunk(src, cx * CS, cz * CS, Math.min(src.w.size, cx * CS + CS), Math.min(src.w.size, cz * CS + CS)) : null;
+    if (rc && rc.hid.length) hid = hid && hid.length ? hid.concat(rc.hid) : rc.hid;
     let saved = null;
     if (hid && hid.length) { const V = src.w.vox; saved = new Uint8Array(hid.length); for (let i = 0; i < hid.length; i++) { saved[i] = V[hid[i]]; V[hid[i]] = 0; } }
     try {
@@ -993,13 +1003,14 @@ export class Game {
     else if (kind === 'full') out = meshChunk(src.w, cx, cz, { ylo: sct * SEC, yhi: (sct + 1) * SEC, indoor: I.indoorL });
     else if (ug && ug.split) { lo = meshChunk(src.w, cx, cz, { yhi: ug.gl + 1 }); out = meshChunk(src.w, cx, cz, { ylo: ug.gl + 1 }); } // ondergronds deel apart
     else out = meshChunk(src.w, cx, cz);
-    } finally { if (saved) { const V = src.w.vox; for (let i = 0; i < hid.length; i++) V[hid[i]] = saved[i]; } }
+    } finally { if (saved) { const V = src.w.vox; for (let i = hid.length - 1; i >= 0; i--) V[hid[i]] = saved[i]; } } // achterstevoren: dubbele indexen krijgen zo hun echte waarde terug
     const entry = { o: this.toMesh(out.opaque, this.matOpaque, src), t: this.toMesh(out.trans, this.matTrans, src), src,
       wx: src.ox + (kind === 'shell' ? (I.x0 + I.x1) / 2 : cx * CS + 8), wz: src.oz + (kind === 'shell' ? (I.z0 + I.z1) / 2 : cz * CS + 8), kind, sec: sct,
-      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0), rh: !!this.realHide };
+      ug: !!ug, y0: (src.w.y0 || 0) + (kind ? sct * SEC : 0), rh: !!(this.realHide || this.realSurface) };
+    if (rc && rc.mesh) { this.scene.add(rc.mesh); entry.rm = rc.mesh; }
     if (lo) { entry.uo = this.toMesh(lo.opaque, this.matOpaque, src); entry.ut = this.toMesh(lo.trans, this.matTrans, src); if (entry.ut) entry.ut.renderOrder = 1; }
     if (entry.t) entry.t.renderOrder = 1;
-    if (kind === 'full') { const F = I.full.get(sct); if (!F) { for (const m of [entry.o, entry.t, entry.uo, entry.ut]) if (m) { this.scene.remove(m); m.geometry.dispose(); } return; } if (!old) F.built++; }
+    if (kind === 'full') { const F = I.full.get(sct); if (!F) { for (const m of [entry.o, entry.t, entry.uo, entry.ut, entry.rm]) if (m) { this.scene.remove(m); m.geometry.dispose(); } return; } if (!old) F.built++; }
     else if (!old && src.pendingChunks > 0 && --src.pendingChunks === 0) src.ready = true; // alle chunks klaar: de verre blokken mogen weg
     this.chunks.set(key, entry);
   }
@@ -1056,12 +1067,23 @@ export class Game {
 
   // TERRANOVA 18.0: alle gewone chunks in een gebied (wereldcoördinaten) opnieuw meshen, bv. als de realistische laag
   // aan- of uitgaat (dan verdwijnen of verschijnen de voxels die hij vervangt)
+  // TERRANOVA 19.0: de herbruikbare realistische laag aan/uit (alleen in werelden met gebieden, js/realism/regions.js)
+  setRealism(on) {
+    if (!this.realRegions) return;
+    if (on && !this.realSurface) {
+      try { this.realSurface = new RealSurface(this, this.realRegions); } catch (e) { console.error(e); this.realSurface = null; return; }
+      const b = this.realSurface.bounds(); this.remeshRegion(b.x0, b.z0, b.x1, b.z1);
+    } else if (!on && this.realSurface) {
+      const b = this.realSurface.bounds(); this.realSurface.dispose(); this.realSurface = null;
+      this.remeshRegion(b.x0, b.z0, b.x1, b.z1);
+    }
+  }
   remeshRegion(x0, z0, x1, z1) {
     if (!this.chunks) return 0;
     let n = 0;
     for (const e of this.chunks.values()) {
       if (e.kind || !e.src || e.src.dead) continue;
-      if (e.rh === !!this.realHide) continue; // al met de juiste stand van het masker gebouwd: niet nog eens
+      if (e.rh === !!(this.realHide || this.realSurface)) continue; // al met de juiste stand van het masker gebouwd: niet nog eens
       if (e.wx < x0 - 8 || e.wx > x1 + 8 || e.wz < z0 - 8 || e.wz > z1 + 8) continue;
       this.queue.push([e.src, Math.floor((e.wx - e.src.ox) / CS), Math.floor((e.wz - e.src.oz) / CS)]); n++;
     }
@@ -1282,6 +1304,7 @@ export class Game {
     if (this.lod && enc) for (const m of this.lod.meshes.values()) m.visible = false;
     if (this.under) this.under.update(p.pos, (x, y, z) => this.world.get(x, y, z));
     if (this.mega) this.mega.update(dt);
+    if (this.realSurface) this.realSurface.update(dt);
     if (this.lod) for (const m of this.lod.meshes.values()) if (ug) m.visible = false;
     if (this.lod?.groundMesh) this.lod.groundMesh.visible = !ug && !this.far;
     this.clouds.visible = !ug && !(this.tiled && this.tiled.spec.megatower);
@@ -2128,7 +2151,7 @@ export class Game {
   }
   setPaused(p) {
     this.paused = p;
-    if (p) { this.missions.render(document.getElementById('missions')); const gb = document.getElementById('btn-gnmi'); if (gb) gb.hidden = !this.isGreen(); const vb = document.getElementById('btn-vc'); if (vb) vb.hidden = !this.isGreen(); const mpb = document.getElementById('btn-megaplan'); if (mpb) mpb.hidden = !this.mega; const sob = document.getElementById('btn-society'); if (sob) sob.hidden = !this.mega; const lpb = document.getElementById('btn-localplan'); if (lpb) lpb.hidden = !(this.traffic && !this.mega && !this.isGreen() && this.traffic.net && this.traffic.net.stops && this.traffic.net.stops.length); const omb = document.getElementById('btn-ovmap'); if (omb) omb.hidden = !this.mega; this.showOverlay('pause'); this.ui.onSave?.(false); }
+    if (p) { this.missions.render(document.getElementById('missions')); const gb = document.getElementById('btn-gnmi'); if (gb) gb.hidden = !this.isGreen(); const vb = document.getElementById('btn-vc'); if (vb) vb.hidden = !this.isGreen(); const mpb = document.getElementById('btn-megaplan'); if (mpb) mpb.hidden = !this.mega; const sob = document.getElementById('btn-society'); if (sob) sob.hidden = !(this.mega || this.isGreen()); const lpb = document.getElementById('btn-localplan'); if (lpb) lpb.hidden = !(this.isGreen() || (this.traffic && !this.mega && this.traffic.net && this.traffic.net.stops && this.traffic.net.stops.length)); const omb = document.getElementById('btn-ovmap'); if (omb) omb.hidden = !this.mega; this.showOverlay('pause'); this.ui.onSave?.(false); }
     else this.showOverlay(null);
   }
   // de bevolking van Megatower City (één keer opgebouwd, ± 0,1 s); dag van de week: instelling 'dag' (scherm Bewoners), anders een gewone werkdag (dinsdag)
@@ -2138,7 +2161,7 @@ export class Game {
     this.societyK = wk; this.societyP = null; this.society = null;
     // 18.2: in Greenisland de bewoners van Munkbay (js/greenisland.js greenPlaces)
     if (this.tiled?.spec?.greenisland) return (this.societyP = Promise.all([import('./society.js'), import('./greenisland.js')]).then(([S, W]) => {
-      const soc = new S.Society(W.greenPlaces(), { n: 12000, zoneName: W.zoneName, seed: 1822 });
+      const soc = new S.Society(W.greenPlaces(), { n: 12000, zoneName: W.zoneName, seed: 1822 }); soc.districtName = W.districtName;
       return (this.society = { soc, dow: () => (Number.isInteger(this.settings.dag) ? this.settings.dag : 2), stats: { reizen: 0, geenBewoner: 0 } });
     }));
     return (this.societyP = Promise.all([import('./society.js'), import('./megacity.js')]).then(([S, M]) => {
@@ -2252,7 +2275,7 @@ export class Game {
     for (const [id, key] of [['set-shadows', 'shadows'], ['set-auto', 'auto'], ['set-bewoners', 'bewoners'], ['set-realism', 'realism']]) {
       const el = document.getElementById(id); if (!el) continue;
       el.checked = this.settings[key] !== false;
-      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'realism') this.mega?.setRealism?.(el.checked); if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega || this.isGreen() ? S : null; }); else this.travelers.society = null; } }); }
+      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'realism') { this.mega?.setRealism?.(el.checked); this.setRealism(el.checked); } if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega || this.isGreen() ? S : null; }); else this.travelers.society = null; } }); }
     }
     const lodR = document.getElementById('set-lod');
     if (lodR) {

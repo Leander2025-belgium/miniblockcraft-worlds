@@ -11,6 +11,10 @@ export const SCENES = [
   { id: 'mega-straat', naam: 'Laan met tram', hour: 9, at: [30 * 128 + 4, 3, 4600, Math.PI, -0.05] },
   { id: 'mega-metro', naam: 'Metroperron', hour: 13, at: [5337, -17, 5116, Math.PI / 2, 0] },
   { id: 'mega-centraal', naam: 'Station Megatower Centraal', hour: 13, at: [38 * 128 + 64, 14, 47 * 128 + 30, 0, -0.1] },
+  // 19.0: de realistische laag op de Grand Boulevard (overdag en 's nachts met lantaarns): meet op je eigen toestel
+  // wat de laag kost (zet *Realistische laag* uit en meet opnieuw voor de vergelijking)
+  { id: 'mega-boulevard19', naam: 'Grand Boulevard (realistische laag)', hour: 13, at: [5184, 2, 4300, Math.PI, -0.05] },
+  { id: 'mega-boulevard19-nacht', naam: 'Grand Boulevard ’s nachts', hour: 22.5, at: [5184, 2, 4300, Math.PI, -0.05] },
 ];
 // korte versie voor de automatische test (sessionStorage 'tn-perf-kort'): minder lang meten en wachten
 const KORT = (() => { try { return sessionStorage.getItem('tn-perf-kort') === '1'; } catch { return false; } })();
