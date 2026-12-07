@@ -36,7 +36,9 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
   await p.goto('http://site.local/#debug');
   await p.evaluate((S) => localStorage.setItem('blokstad-settings', JSON.stringify(S)), SETTINGS);
   await p.reload();
-  await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play');
+  // 19.0: SHOT_WORLD=mega → Megatower City in plaats van Greenisland
+  if (process.env.SHOT_WORLD === 'mega') await p.evaluate(() => document.getElementById('btn-mega').click());
+  else { await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play'); }
   await p.waitForFunction(() => { const g = window.blokGame && window.blokGame(); return g && g.tiled && g.world.tileAt(g.player.pos.x, g.player.pos.z); }, null, { timeout: 180000 });
   for (const [name, x, y, z, yaw, pitch] of VIEWS) {
     await p.evaluate(([x, y, z, yaw, pitch]) => { const g = window.blokGame(), pl = g.player; pl.fly = true; pl.pos.set(x, y, z); pl.yaw = yaw; pl.pitch = pitch; g.tiled.aheadKey = null; g.updateTiles(true); g.touch = true; g.paused = false; document.querySelectorAll('.overlay, #overlay, #click-to-play, .modal').forEach(e => e.style.display = 'none'); }, [x, y, z, yaw, pitch]);
@@ -45,7 +47,18 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     await p.evaluate(([x, y, z]) => { const pl = window.blokGame().player; pl.pos.set(x, y, z); document.querySelectorAll('.ov').forEach(e => e.style.display = 'none'); }, [x, y, z]);
     if (process.env.SHOT_PRE) await p.evaluate(process.env.SHOT_PRE);
     await p.waitForTimeout(500);
-    await p.screenshot({ path: path.join(out, name + '.png'), timeout: 180000 });
+    // 19.0: SHOT_AB=1 → zelfde standpunt met de realistische laag uit (voor/) en aan (na/)
+    if (process.env.SHOT_AB) {
+      for (const [dir, on] of [['voor', false], ['na', true]]) {
+        await p.evaluate((on) => { const g = window.blokGame(); g.settings.realism = on; g.mega?.setRealism?.(on); g.setRealism(on); }, on);
+        await p.waitForTimeout(3000);
+        await p.waitForFunction(() => window.blokGame().queue.length < 40, null, { timeout: 120000, polling: 2000 }).catch(() => console.log(name, dir, 'herladen niet volledig'));
+        await p.evaluate(() => document.querySelectorAll('.ov').forEach(e => e.style.display = 'none'));
+        await p.waitForTimeout(500);
+        fs.mkdirSync(path.join(out, dir), { recursive: true });
+        await p.screenshot({ path: path.join(out, dir, name + '.png'), timeout: 180000 });
+      }
+    } else await p.screenshot({ path: path.join(out, name + '.png'), timeout: 180000 });
     await p.evaluate(() => document.querySelectorAll('.ov').forEach(e => e.style.display = ''));
     // 18.2: tekenopdrachten, driehoeken, geometrieën en JS-geheugen op dit standpunt (SwiftShader: geen echte FPS)
     const info = await p.evaluate(async () => { const g = window.blokGame(), r = g.renderer.info; let n = 0; const t0 = performance.now(); await new Promise(res => { const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });

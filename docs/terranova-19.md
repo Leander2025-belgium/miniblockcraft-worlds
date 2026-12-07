@@ -1,43 +1,51 @@
-# TERRANOVA 19.0 — ONTWIKKELVERSIE (ronde 1)
+# TERRANOVA 19.0 — rapport (rondes 1 en 2)
 
-Branch `terranova-19`, versie `2026-12-07a`. Alleen singleplayer. **Niet samengevoegd met `main`**: dat gebeurt pas
-na een expliciete "go". Deze versie is niet af. Hieronder staat per onderdeel wat gebouwd en getest is, wat
-gedeeltelijk klaar is en wat nog niet gebouwd is.
+Branch `terranova-19`, versie `2026-12-07a`. Alleen singleplayer. Alle werelden, netten, savegames en
+instellingen blijven behouden. Bewerkte tegels worden nooit overschreven; ze krijgen alleen een back-up.
 
-## Audit en baseline
-- De basis is `main` @ `b07ccb1` (18.2): run-all 35/35 groen.
-- Er zijn twee realistische lagen:
-  - **Megatower Plaza** (18.0, `js/realism/plaza*.js`): een vaste indeling uit de generator.
-  - **De nieuwe per-chunk-laag** (`js/realism/surface.js`): deze leest bij het meshen de actuele voxels.
-- Busdiagnose Greenisland (`tools/diag-bus19.mjs`, dezelfde regels als `check-green`):
-  - baseline: **215** van 200 164 punten niet vrij of niet op het wegdek;
-  - na deze ronde: **152**.
+Alle metingen in dit rapport komen uit de ontwikkelomgeving: Node zonder browser, of Chromium met
+**SwiftShader** (software-rendering, ±0,5 fps). Dat zijn **geen metingen op echte hardware**.
 
-## Gebouwd en getest
-| Onderdeel | Wat | Controle |
+## Overzicht per onderdeel
+| Onderdeel | Wat er gebouwd is | Controle |
 |---|---|---|
-| Herbruikbare realistische laag | `RealSurface` maakt per chunk tegels, kasseien, asfalt, fietspad en busbaan met markering. De gebieden staan in `js/realism/regions.js`. Er zijn bomen met een eigen LOD. Nieuwe PBR-materialen zijn `SLAB` (tegels in halfsteens verband) en `SETT` (kasseien). Greenisland gebruikt de laag op de Grand Shopping Boulevard. Je zet hem aan of uit met de instelling *Realistische laag*. | `tools/check-realism19.mjs` |
-| Bouwmodus × realistische laag | Een weggehaald of overbouwd blok wordt niet meer als bestrating getekend, omdat de laag per chunk uit de voxels wordt afgeleid. Op Megatower Plaza zet een bewerkte cel `edited`/`dirty`; daarna worden de grond en de bomen opnieuw opgebouwd. Ook een fout is opgelost: als een blok twee keer verborgen werd, kon het verloren gaan (herstel loopt nu in omgekeerde volgorde). | `check-realism19` (weghalen, blok erop, luifel, muur, tegel neerzetten; Plaza-masker) |
-| Grand Mall | De mall heeft 6 lagen. Elke unit krijgt een soort en een eigen inrichting: supermarkt (koelwand, groentekratten, schappen, kassa's), kleding (paspoppen, rekken, spiegelwand, paskamers), elektronica (tv-wand, techschappen, vitrine), restaurant met keuken (fornuis, spoelbak, koelkast), foodcourt, en een bioscoopfoyer (kaartjesautomaten, snackbar, banken) met twee zalen. | `tools/check-gi19-interiors.mjs`: 755 kassa's, 904 koelwanden, 2728 kledingrekken, 506 tv-wanden, 150 fornuizen, 3792 stoelen |
-| Strandhotels | Elk hotel heeft een lobby met receptie en lounge en drie kamertypes: standaard, twin en suite (de suite heeft een bad). Elke kamer heeft een badkamer, een bureau, een tv en een kast. | `check-gi19-interiors` |
-| Bewonersoverzicht Greenisland | De knop *Samenleving* werkt ook op Greenisland. Er is een nieuwe tabel *Per wijk* met de wijken van Munkbay (Centrum, Oost, Zuidoost, …), andere plaatsen en het buitengebied. | `check-realism19`: 12 000 bewoners in 16 wijken |
-| Bus op bergwegen | In haarspeldbochten liggen twee wegtunnels boven elkaar, maar per kolom werd alleen de dichtstbijzijnde weg uitgeboord. Nu wordt ook de tweede tunnel uitgeboord (≥ 8 blokken hoogteverschil). | `diag-bus19`: 215 → 152 |
-| Savegames | De Greenisland-generator gaat van 13 naar 14. Van elke bewerkte tegel op het hele eiland wordt eenmalig een back-up `@v13` gemaakt. Bewerkte tegels zelf worden nooit overschreven. | `tools/check-mig19.mjs` (voert de MIG-lus uit `app.js` letterlijk uit) |
-| Versie | `version.json`, de query in `index.html`, `APP_VERSION`, een versieregel in `sw.js` (de cachenaam blijft bewust ongewijzigd) en het menulabel "TERRANOVA 19.0 — ONTWIKKELVERSIE". | — |
+| Herbruikbare realistische laag | `js/realism/surface.js` werkt per chunk en leidt de laag af uit de actuele voxels: tegels, kasseien, asfalt, fietspad, markering, bomen met LOD en **lantaarns** (lichtplassen bij nacht, dezelfde shader als Megatower Plaza). De gebieden per wereld staan in `js/realism/regions.js`. De instelling *Realistische laag* zet alles aan of uit. | `tools/check-realism19.mjs` |
+| Greenisland | Grand Shopping Boulevard en het **stationsplein van Grand Central** (10 188 cellen; 0 in de stationshal) | idem |
+| Megatower City | **Grand Boulevard** (noord en zuid, 1 651 + 2 531 cellen per tegel) en het **voorplein van de Galleria** (±4 900 cellen; 0 binnen in de galerij). Megatower Plaza houdt zijn eigen laag. | idem; hyperloop-browsertest met de laag aan |
+| Bouwmodus × realistische laag | Een weggehaald of overbouwd blok verdwijnt ook uit de laag. Megatower Plaza markeert bewerkte cellen. Een fout bij dubbel verborgen blokken is opgelost. | `check-realism19` |
+| Grand Mall | 6 lagen met 588 units. Er zijn supermarkten, kleding, elektronica, restaurants met keuken, een foodcourt, een bioscoopfoyer en twee zalen. | `tools/check-gi19-interiors.mjs` |
+| Strandhotels | Lobby met receptie en lounge; kamers standaard, twin en suite, met badkamer. | idem |
+| Bewonersoverzicht | Ook op Greenisland, met een tabel *Per wijk*: 12 000 bewoners in 16 wijken. | `check-realism19` |
+| Bussen op bergwegen | In haarspeldbochten liggen twee tunnels boven elkaar. Nu worden ze allebei uitgeboord, en de bus kiest de tunnel van zijn eigen tracé (dezelfde regel als de generator). **215 → 116 waarschuwingen** op 200 164 punten. | `tools/diag-bus19.mjs` |
+| Grand Central: tramuitgangen | Langs de oost- en westgevel ligt nu een trede. De stationsvloer lag tot 3 blokken boven de straat, waardoor je er alleen uit kon springen. Langste looproute van een tramperron naar buiten: **161 → 57 m** (gemiddeld 98 → 35 m). | `tools/check-gc19.mjs` (BFS over de echte blokken) |
+| Grand Central: metro M2/M4/M5/M6/M7 | Vrijprofiel langs beide sporen: **0 blokkades**. Alle vijf lijnen stoppen in Munkbay-Centraal (in de metrohal). | `check-gc19` |
+| Reisplanner + reistest | Nieuw: `js/greenplan.js`, een planner over de echte lijnen (trein, metro, tram, bus, lopen, overstappen). De knop *Reisplanner* werkt nu ook op Greenisland. Twee testreizen:<br>• West → Zuidwest: M6 → 200 m overstap in Centraal → M7, 26 min.<br>• West Munkbay → Haven: M2 → 50 m → M4, 26 min. | `check-gc19` |
+| Hyperloop (Megatower) | De bestaande browsertest is opnieuw gedraaid met de 19.0-code: zelf instappen door de deur, zitten, 252 km/u, uitstappen, terugreis. Geen fouten. | `tests/browser/hyperloop17.cjs` (DISK=1) |
+| LOD bewoners/voertuigen | Reizigers worden vanaf 70 m als één silhouet getekend (eerder 3–10 blokken per persoon), en verder dan 220 m niet. Voor dezelfde menigte daalt het aantal instanties van **470 naar 150**. De voertuig-LOD (interieur weg vanaf ±72 m, één vorm vanaf ±230 m) blijft en wordt gecontroleerd. | `tools/check-lod19.mjs` |
+| Bouwmodus: gebogen onderdelen | **Ronde/ovale muur** in de selectie (Shift+K, knop ⭕) en **boog**: een kwartcirkel van ① naar ② met meelopende hoogte (Shift+L, knop ◜). Ongedaan maken werkt. Kopiëren, draaien, spiegelen en plakken bestonden al en worden mee getest. | `tools/check-build19.mjs`, `tests/browser/bouwmodus.cjs` |
+| Carrières | Nieuwe bouwopdracht *Ronde uitkijktoren*: een ronde ruimte van ≥ 12 m², een deur, ≥ 8 blokken hoog en een ladder. Een vierkante toren telt niet. Beloning: 190 ViridCoin. Dat is spelgeld; er zijn geen echte betalingen. | `tools/check-carriere19.mjs` |
+| Audio | Gemurmel van mensen nu ook in de Grand Mall, bij Munkbay Central, aan stations en haltes en in de strandhotels. In het buitengebied blijft het stil. | `tools/check-audio19.mjs` |
+| Savegames | De Greenisland-generator gaat van 13 naar 14. Van elk bewerkt stuk op het hele eiland wordt eenmalig een back-up `@v13` gemaakt; niets wordt overschreven. | `tools/check-mig19.mjs` |
+| Prestatietest op je toestel | Twee nieuwe scènes in de bestaande prestatietest: *Grand Boulevard (realistische laag)* overdag en 's nachts. | — |
+| Versie | `version.json`, `APP_VERSION`, `?v=` en een versieregel in `sw.js` (de cachenaam blijft gelijk). Het menu toont "TERRANOVA 19.0". | — |
 
-## Gedeeltelijk
-- **Bussen op bergwegen**: er blijven 152 punten over, vooral op B60, X3x/X4x en R41. De oorzaak is dat de hoogte van een buslijn uit de *dichtstbijzijnde* weg komt (`busLineFrom`). Waar twee wegen dicht bij elkaar liggen, is dat soms de verkeerde weg. Twee pogingen om dit op te lossen (hoogtecontinuïteit, vergelijking met de spoorhoogte) maakten het slechter (604 en 859 punten) en zijn teruggedraaid. Een goede oplossing is dat de buslijn de weg-id van zijn route bijhoudt.
-- **Screenshots voor/na**: er is 1 van de 20 locaties gemaakt (`docs/terranova-19/voor|na/01-boulevard.png`). Onder SwiftShader (±0,5 fps) heeft de boulevard ±90 s nodig om helemaal te laden met de laag aan, tegen ±60 s met de laag uit. Bij een kortere wachttijd ligt het verre LOD-vlak van een nog niet geladen tegel over de straat. Dat laadgedrag bestond al. Dit zijn **geen metingen op echte hardware**.
+## Screenshots (20 standpunten)
+De map is `docs/terranova-19/shots/`: in `voor/` staat de realistische laag **uit**, in `na/` staat ze **aan**.
+Beide opnames zijn gemaakt met dezelfde 19.0-code, op hetzelfde standpunt en in dezelfde sessie.
+Ze zijn dus geen vergelijking met de vorige versie: de nieuwe interieurs en tramtredes staan op beide.
+Voor de boulevard is er ook een echte vergelijking met `main`: `docs/terranova-19/voor|na/01-boulevard.png`.
 
-## Nog niet gebouwd (open taken)
-- Boulevard 's nachts (lichtplassen van de realistische laag op Greenisland).
-- Grand Central: upgrade van de hal, betere tramuitgangen, controle van de metrolijnen M2/M4/M5/M6/M7 en een reistest.
-- Megatower: torenvisuals, instaptest voor de hyperloop, Galleria en Grand Boulevard.
-- LOD voor NPC's en voertuigen, en extra regressietests voor transport.
-- Bouwmodus: gebogen onderdelen, kopiëren en plakken.
-- Carrières en audio-uitbreiding (de ViridCoin-economie blijft ongewijzigd, zonder echte betalingen).
-- Prestatiemeting op echte hardware en de overige 19 screenshotlocaties.
-- Overige werelden: de 8 meren en TX17 zijn niet aangeraakt en blijven zoals ze waren.
+SCREENSHOT_RESULTAAT
+
+## Wat nog openstaat
+- **Prestatie op echte hardware**: dat kan ik niet meten, want hier is geen GPU. Meet het op je eigen toestel via *Prestatietest* in het menu:
+  1. Doe de test met *Realistische laag* aan.
+  2. Doe hem nog eens met de laag uit.
+  3. Kopieer het resultaat.
+- **Bussen**: er blijven 116 punten over. Die liggen meestal ≤ 3 blokken naast het wegdek, bij stations en kunstwerken (glas, beton, rails). Grote hoogteverschillen in de bergen zijn er niet meer.
+- **Grand Central-hal**: de uitgangen en het stationsplein zijn verbeterd. De hal zelf (vloer, dak, winkels) is niet opnieuw ontworpen.
+- **Megatower-toren**: de torengevel is niet gewijzigd; die kwam in 16.1 en 18.0.
+- **LOD van gezinnen ver weg**: een gezin wordt boven 70 m één silhouet in plaats van drie.
 
 ## Tests
-`node tests/run-all.mjs`: zie het resultaat onderaan na de laatste run.
+TESTRESULTAAT
