@@ -9,7 +9,7 @@ const count = (x0, z0, x1, z1, set) => { let n = 0; for (let tz = Math.floor(z0 
   for (let z = Math.max(z0, tz * T); z <= Math.min(z1, tz * T + T - 1); z++) for (let x = Math.max(x0, tx * T); x <= Math.min(x1, tx * T + T - 1); x++) { const b = ((z - tz * T) * T + (x - tx * T)) * t.H; for (let y = 0; y < t.H; y++) if (set.has(t.vox[b + y])) n++; } } return n; };
 const SHELF = new Set([B.FOOD_SHELF, B.TECH_SHELF, B.TOY_SHELF, B.PERFUME_SHELF, B.SHOE_SHELF, B.BOOKSHELF, B.SHELF]);
 const bld = (n) => A.BLD.find(b => b.name === n);
-const mall = bld('Munkbay Mega Mall'); if (!mall) bad('geen Mega Mall'); else { out.mallSchappen = count(mall.x0, mall.z0, mall.x1, mall.z1, SHELF); out.mallKassas = count(mall.x0, mall.z0, mall.x1, mall.z1, new Set([B.CASH_REGISTER])); out.mallFoodcourt = count(mall.x0, mall.z0, mall.x1, mall.z1, new Set([B.MENU_BOARD]));
+const mall = bld('Munkbay Grand Mall'); if (!mall) bad('geen Mega Mall'); else { out.mallSchappen = count(mall.x0, mall.z0, mall.x1, mall.z1, SHELF); out.mallKassas = count(mall.x0, mall.z0, mall.x1, mall.z1, new Set([B.CASH_REGISTER])); out.mallFoodcourt = count(mall.x0, mall.z0, mall.x1, mall.z1, new Set([B.MENU_BOARD]));
   if (out.mallSchappen < 2000 || out.mallKassas < 20 || out.mallFoodcourt < 10) bad('Mega Mall niet ingericht'); }
 const hotels = A.BLD.filter(b => b.kind === 'hotel'); out.hotels = hotels.length; if (hotels.length < 5) bad('minder dan 5 hotels');
 out.hotelBedden = {}; for (const h of hotels) { const n = count(h.x0, h.z0, h.x1, h.z1, new Set([B.BED])); out.hotelBedden[h.name] = n; if (n < 50) bad(`${h.name}: ${n} bedden (niet gebouwd of niet ingericht)`); }

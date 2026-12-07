@@ -26,13 +26,13 @@ export const FAMILIES = {
                   wall: [B.PLASTER, B.PLASTER_GREY, B.PANEL_WHITE, B.BRICK, B.YELLOWBRICK], accent: [B.PAINT_ORANGE, B.PANEL_DARK, B.DARK_PLANKS, B.PAINT_GREEN, B.TERRACOTTA], roof: [B.CONCRETE] },
   hofblok:      { name: 'woonblok met binnenhof', lot: [40, 56], depth: [30, 44], floors: [5, 7], fh: 3, shapes: ['court', 'U'], roofs: ['flat', 'mansard'], fac: 'classic', kind: 'apartment', balc: 0.6, setback: 1,
                   wall: [B.PLASTER_BEIGE, B.BRICK, B.PLASTER_GREY, B.LIMESTONE], accent: [B.ASHLAR, B.PAINT_WHITE, B.LIMESTONE], roof: [B.ROOF_DARK, B.CONCRETE] },
-  woontoren:    { name: 'luxe woontoren', lot: [30, 44], depth: [24, 34], floors: [14, 30], fh: 3, shapes: ['stepped', 'podium', 'round'], roofs: ['crown', 'flatTerrace'], fac: 'residentialTower', kind: 'apartment', balc: 0.9, setback: 3,
+  woontoren:    { name: 'luxe woontoren', lot: [30, 44], depth: [24, 34], floors: [14, 30], fh: 3, shapes: ['stepped', 'podium', 'round', 'rounded', 'twin'], roofs: ['crown', 'flatTerrace'], fac: 'residentialTower', kind: 'apartment', balc: 0.9, setback: 3,
                   wall: [B.PANEL_WHITE, B.GLASS, B.PLASTER_GREY], accent: [B.GLASS_BLUE, B.PANEL_DARK], roof: [B.CONCRETE] },
-  kantoor:      { name: 'kantoorgebouw', lot: [30, 46], depth: [20, 30], floors: [6, 12], fh: 4, shapes: ['rect', 'L', 'U'], roofs: ['flat'], fac: 'office', kind: 'office', setback: 2,
+  kantoor:      { name: 'kantoorgebouw', lot: [30, 46], depth: [20, 30], floors: [6, 12], fh: 4, shapes: ['rect', 'L', 'U', 'wedge', 'rounded'], roofs: ['flat'], fac: 'office', kind: 'office', setback: 2,
                   wall: [B.LIMESTONE, B.CONCRETE, B.GRANITE, B.PANEL_WHITE], accent: [B.GLASS, B.GLASS_BLUE, B.DARKGLASS], roof: [B.CONCRETE] },
-  wolkenkrabber:{ name: 'glazen wolkenkrabber', lot: [36, 50], depth: [32, 46], floors: [25, 66], fh: 4, shapes: ['podium', 'stepped', 'round', 'rect'], roofs: ['crown', 'spire', 'flat'], fac: 'curtain', kind: 'tower', setback: 3,
+  wolkenkrabber:{ name: 'glazen wolkenkrabber', lot: [36, 50], depth: [32, 46], floors: [25, 66], fh: 4, shapes: ['podium', 'stepped', 'round', 'rect', 'rounded', 'twin', 'tiers', 'wedge'], roofs: ['crown', 'spire', 'flat'], fac: 'curtain', kind: 'tower', setback: 3,
                   wall: [B.GLASS_BLUE, B.GLASS, B.MIRROR, B.GLASS_GREEN, B.DARKGLASS], accent: [B.PANEL_DARK, B.PANEL_WHITE, B.METAL], roof: [B.PANEL_DARK] },
-  hotel:        { name: 'hotel', lot: [30, 40], depth: [20, 28], floors: [10, 22], fh: 3, shapes: ['podium', 'rect', 'L'], roofs: ['crown', 'flat'], fac: 'hotel', kind: 'tower', setback: 2,
+  hotel:        { name: 'hotel', lot: [30, 40], depth: [20, 28], floors: [10, 22], fh: 3, shapes: ['podium', 'rect', 'L', 'rounded', 'tiers'], roofs: ['crown', 'flat'], fac: 'hotel', kind: 'tower', setback: 2,
                   wall: [B.PLASTER_BEIGE, B.LIMESTONE, B.PANEL_WHITE, B.RED_GRANITE], accent: [B.DARKGLASS, B.GLASS_BLUE, B.COPPER], roof: [B.CONCRETE] },
   winkelpand:   { name: 'winkelpand met woningen erboven', lot: [7, 12], depth: [12, 18], floors: [3, 5], fh: 3, shapes: ['rows'], roofs: ['flat', 'gable', 'mansard'], fac: 'shop', kind: 'shop', attached: true,
                   wall: [B.PLASTER, B.BRICK, B.PLASTER_BEIGE, B.PLASTER_PINK, B.YELLOWBRICK, B.PLASTER_GREY], accent: [B.PAINT_RED, B.PAINT_GREEN, B.PAINT_BLUE, B.PAINT_BLACK, B.PAINT_ORANGE], roof: [B.ROOF_DARK, B.CONCRETE] },
@@ -64,19 +64,27 @@ export const FAMILIES = {
                   wall: [B.DARK_PLANKS, B.LOG, B.PLANKS], accent: [B.ASHLAR, B.PLASTER], roof: [B.ROOF_DARK, B.CLAY_ROOF] },
   tropenvilla:  { name: 'tropische villa', lot: [16, 22], depth: [10, 13], floors: [1, 2], fh: 3, shapes: ['L', 'rect'], roofs: ['flat', 'hip'], fac: 'villa', kind: 'villa', setback: 4,
                   wall: [B.PLASTER, B.PLASTER_BEIGE, B.PAINT_WHITE, B.PLASTER_PINK], accent: [B.PLANKS, B.DARK_PLANKS], roof: [B.ROOF_GREEN, B.CLAY_ROOF, B.CONCRETE] },
+  // 18.2: binnenstad van Munkbay
+  warenhuis:    { name: 'warenhuis', lot: [40, 60], depth: [30, 44], floors: [5, 7], fh: 5, shapes: ['rect', 'rounded'], roofs: ['flat', 'flatTerrace'], fac: 'mall', kind: 'shop', setback: 1,
+                  wall: [B.LIMESTONE, B.PANEL_WHITE, B.GLASS, B.TERRACOTTA], accent: [B.GLASS, B.COPPER, B.PAINT_RED], roof: [B.CONCRETE] },
+  stadspaleis:  { name: 'historisch stadspaleis', lot: [28, 44], depth: [18, 26], floors: [5, 8], fh: 4, shapes: ['rect', 'court', 'towerFront'], roofs: ['mansard', 'hip'], fac: 'classic', kind: 'office', setback: 1, balc: 0.5,
+                  wall: [B.LIMESTONE, B.ASHLAR, B.PLASTER_BEIGE, B.RED_SANDSTONE], accent: [B.ASHLAR, B.PAINT_WHITE, B.COPPER], roof: [B.COPPER, B.ROOF_DARK] },
+  luxeflat:     { name: 'luxe appartementen', lot: [28, 40], depth: [18, 26], floors: [8, 16], fh: 3, shapes: ['rounded', 'stepped', 'tiers'], roofs: ['flatTerrace', 'green'], fac: 'residentialTower', kind: 'apartment', balc: 1, setback: 2,
+                  wall: [B.PANEL_WHITE, B.PAINT_WHITE, B.LIMESTONE, B.PLASTER], accent: [B.GLASS_BLUE, B.DARK_PLANKS, B.PANEL_DARK], roof: [B.CONCRETE] },
 };
 export const FAMILY_COUNT = Object.keys(FAMILIES).length;
 
 // ---------- welke families in welke wijk (gewicht) ----------
 export function familyMix(akind, dens, style, capital) {
-  if (akind === 'cbd') return [['wolkenkrabber', 5], ['kantoor', 3], ['hotel', 1.4], ['woontoren', 1.4], ['winkelcentrum', 0.5], ['parkeergarage', 0.5], ['museum', 0.2]];
+  if (akind === 'cbd') return dens > 0.93 ? [['wolkenkrabber', 5], ['kantoor', 2.4], ['hotel', 1.4], ['woontoren', 1.4], ['luxeflat', 1], ['warenhuis', 0.8], ['stadspaleis', 0.6], ['winkelcentrum', 0.3], ['parkeergarage', 0.2], ['museum', 0.2]]
+    : [['kantoor', 2.5], ['wolkenkrabber', 2], ['luxeflat', 1.6], ['stadspaleis', 1.2], ['hotel', 1.2], ['woontoren', 1], ['warenhuis', 0.8], ['winkelpand', 0.8], ['parkeergarage', 0.3], ['museum', 0.2]];
   if (akind === 'oldtown') return [['herenhuis', 4], ['gevelhuis', 3.5], ['winkelpand', 3], ['kerk', 0.12], ['stadhuis', 0.05], ['hotel', 0.2]];
   if (akind === 'harbour') return [['magazijn', 4], ['fabriek', 2.5], ['kantoor', 0.6], ['parkeergarage', 0.3]];
   if (akind === 'campus') return [['campus', 4], ['studentenhuis', 3], ['sporthal', 0.6], ['museum', 0.4], ['appartement', 0.8]];
-  if (akind === 'mixed') return [['winkelpand', 3], ['appartement', 3], ['kantoor', 1.2], ['winkelcentrum', 0.4], ['parkeergarage', 0.3], ['hotel', 0.3], ['school', 0.2]];
+  if (akind === 'mixed') return [['winkelpand', 3], ['appartement', 3], ['kantoor', 1.2], ['luxeflat', 0.8], ['warenhuis', 0.3], ['winkelcentrum', 0.4], ['parkeergarage', 0.3], ['hotel', 0.3], ['school', 0.2]];
   if (style === 'berg') return dens > 0.5 ? [['chalet', 3], ['hotel', 0.6], ['winkelpand', 1.4]] : [['chalet', 4], ['vrijstaand', 0.6]];
   if (style === 'tropisch') return dens > 0.6 ? [['appartement', 3], ['winkelpand', 1.5], ['tropenvilla', 1.5]] : [['tropenvilla', 4], ['moderneVilla', 1.5]];
-  if (dens > 0.8) return capital ? [['hofblok', 3], ['appartement', 3], ['winkelpand', 2], ['woontoren', 0.6], ['kantoor', 0.6], ['school', 0.15], ['parkeergarage', 0.1]]
+  if (dens > 0.8) return capital ? [['hofblok', 3], ['appartement', 3], ['winkelpand', 2], ['luxeflat', 0.8], ['stadspaleis', 0.4], ['woontoren', 0.6], ['kantoor', 0.6], ['school', 0.15], ['parkeergarage', 0.1]]
                              : [['appartement', 3], ['winkelpand', 3], ['herenhuis', 1.4], ['kantoor', 0.5], ['school', 0.15]];
   if (dens > 0.55) return [['rijhuis', 3], ['herenhuis', 1.4], ['appartement', 2], ['winkelpand', 1.2], ['rijtjesModern', 1.2], ['school', 0.2], ['sporthal', 0.05]];
   if (dens > 0.35) return [['rijhuis', 2.5], ['halfopen', 2], ['vrijstaand', 1.6], ['rijtjesModern', 1], ['appartement', 0.6], ['school', 0.1]];
@@ -91,14 +99,16 @@ export function chooseFamily(mix, r) {
 // ---------- het plan van een gebouw (eenmaal per gebouw) ----------
 const PLANS = new Map();
 export function planOf(b) {
-  const key = b.id + ':' + b.x0 + ':' + b.z0;
+  const key = b.id + ':' + b.x0 + ':' + b.z0 + ':' + b.z1;
   let p = PLANS.get(key); if (p) return p;
   if (PLANS.size > 6000) PLANS.clear(); // begrensd (geheugen in de werkers)
   p = makePlan(b); PLANS.set(key, p); return p;
 }
 function makePlan(b) {
   const F = FAMILIES[b.fam], R = (k) => hash(b.id | 0, (b.x0 * 7 + b.z0) | 0, 900 + k);
-  const W = b.x1 - b.x0, D = b.z1 - b.z0, fh = F.fh;
+  // 18.2: met een plint (b.mainD) is D de diepte van het hoofdvolume; de vorm wordt daarin getekend en de rest van de
+  // kavel (naar het binnenhof) is een plint van b.plinth lagen
+  const W = b.x1 - b.x0, Dfull = b.z1 - b.z0, D = b.mainD ? Math.min(b.mainD, Dfull) : Dfull, off = b.face === 'z1' ? Dfull - D : 0, fh = F.fh;
   const floors = b.floors, H = floors * fh;
   const front = b.face; // 'z0' (noordkant) of 'z1'
   const shape = b.shape || pick(F.shapes, R(1)), roof = b.roof || pick(F.roofs, R(2));
@@ -115,20 +125,37 @@ function makePlan(b) {
     case 'stepped': { const s1 = Math.max(3, Math.round(Math.min(W, D) * 0.14)), f1 = Math.max(1, Math.round(floors * (0.45 + R(8) * 0.2))); height = (lx, lz) => { const e = Math.min(lx, W - lx, lz, D - lz); return e < s1 ? f1 * fh : e < 2 * s1 ? Math.round((f1 + floors) / 2) * fh : H; }; break; }
     case 'podium': { const pf = 2 + Math.floor(R(9) * 3), ins = Math.max(4, Math.round(Math.min(W, D) * 0.18)); height = (lx, lz) => Math.min(lx, W - lx, lz, D - lz) < ins ? pf * fh : H; break; }
     case 'round': { const cx = W / 2, cz = D / 2, rr = Math.min(W, D) / 2 - 0.5, podium = R(10) < 0.5 ? 2 * fh : 0; height = (lx, lz) => { const d = Math.hypot(lx - cx, lz - cz); return d <= rr ? H : podium; }; break; }
-    case 'twin': { const gap = R(11) < 0.5 ? 0 : 3; height = (lx, lz) => distFront(lz) <= D && (Math.abs(lx - W / 2) >= gap / 2) ? H : 0; break; }
     case 'church': { const tw = Math.max(6, Math.round(W * 0.3)), tc = W / 2; height = (lx, lz) => { const f = distFront(lz); if (Math.abs(lx - tc) <= tw / 2 && f <= tw) return H + 22; return Math.abs(lx - tc) <= W * 0.32 || (f > D * 0.55 && f < D * 0.7) ? H : 0; }; break; }
     case 'towerFront': { const tw = 6, tc = W / 2; height = (lx, lz) => Math.abs(lx - tc) <= tw / 2 && distFront(lz) <= tw ? H + 14 : H; break; }
+    // 18.2: meer silhouetten voor de binnenstad
+    case 'rounded': { const rr = Math.max(4, Math.min(12, Math.round(Math.min(W, D) * 0.28))); height = (lx, lz) => { const dx = Math.max(0, rr - lx, lx - (W - rr)), dz = Math.max(0, rr - lz, lz - (D - rr)); return dx * dx + dz * dz <= rr * rr ? H : 0; }; break; }
+    case 'twin': if (F.kind === 'tower' || F.kind === 'apartment' && floors > 10) { // twee slanke torens op een sokkel
+      const pf = 3 + Math.floor(R(17) * 3), tw = Math.max(9, Math.floor(W * 0.36)), h2 = Math.round(floors * (0.7 + R(18) * 0.25)) * fh, ins = 3;
+      height = (lx, lz) => { if (lz < ins || lz > D - ins) return pf * fh; if (lx >= ins && lx <= ins + tw) return H; if (lx >= W - ins - tw && lx <= W - ins) return h2; return pf * fh; }; break;
+    } else { const gap = R(11) < 0.5 ? 0 : 3; height = (lx, lz) => distFront(lz) <= D && (Math.abs(lx - W / 2) >= gap / 2) ? H : 0; break; }
+    case 'tiers': { // drie terugsprongen (bruidstaart), elk 4–6 m naar binnen
+      const s1 = 4 + Math.floor(R(19) * 3), f1 = Math.round(floors * 0.4), f2 = Math.round(floors * 0.7);
+      height = (lx, lz) => { const e = Math.min(lx, W - lx, lz, D - lz); return e < s1 ? f1 * fh : e < 2 * s1 ? f2 * fh : H; }; break; }
+    case 'wedge': { // schuin afgesneden top (kantoor met bijzondere dakvorm)
+      const dir = R(20) < 0.5, drop = Math.round(floors * 0.25) * fh;
+      height = (lx, lz) => H - Math.round(drop * (dir ? lx / Math.max(1, W) : lz / Math.max(1, D))); break; }
     case 'rows': default: { // één eenheid (rijhuis, gevelhuis …): volle breedte, diepte vanaf de straat
       height = (lx, lz) => distFront(lz) <= D ? H : 0;
     }
   }
   { const raw = height; height = (lx, lz) => (lx < 0 || lz < 0 || lx > W || lz > D) ? 0 : raw(lx, lz); }
+  let plinthAt = null;
+  if (D < Dfull) {
+    const main = height, ph = (b.plinth || 2) * fh;
+    plinthAt = (lx, lz) => !main(lx, lz - off) && lx >= 0 && lx <= W && lz >= 0 && lz <= Dfull;
+    height = (lx, lz) => { const h = main(lx, lz - off); return h || (lx < 0 || lz < 0 || lx > W || lz > Dfull ? 0 : ph); };
+  }
   // hoekgebouw: een eenheid aan het einde van een straat krijgt een hoektoren (afgeronde of verhoogde hoek)
   if (b.corner && (F.fac === 'classic' || F.fac === 'modern' || F.fac === 'shop')) {
     const base = height, cs = b.corner;
     height = (lx, lz) => { const h = base(lx, lz); if (!h) return 0; const ex = cs < 0 ? lx : W - lx; return ex < 5 && distFront(lz) < 6 ? h + 2 * fh : h; };
   }
-  const p = { F, fam: b.fam, W, D, fh, floors, H, front, shape, roof, wall, accent, roofMat, glass, height, distFront,
+  const p = { F, fam: b.fam, W, D: Dfull, Dm: D, off, plinthAt, fh, floors, H, front, shape, roof, wall, accent, roofMat, glass, height, distFront,
     balc: F.balc && R(12) < F.balc, ridgeX: W >= D, units: 1, seed: R(13),
     win: 2 + Math.floor(R(14) * 2), pitch: roof === 'gable' ? 0.75 : 0.6, door: Math.round(W / 2), chimney: F.chimney && R(15) < F.chimney };
   // rijen (smalle eenheden): nok loodrecht op de straat, deur en ramen per eenheid
@@ -165,6 +192,14 @@ export function archColumn(b, F, x, z, col, top, interior) {
     if (fl === 0 && isFrontWall && frontEdge && inLvl < 2 && Math.abs(lx - p.door) <= (p.W > 20 ? 1 : 0)) { col[y] = p.F.fac === 'curtain' || p.F.fac === 'office' || p.F.fac === 'hotel' || p.F.fac === 'mall' || p.F.fac === 'shop' || p.F.fac === 'museum' ? B.DOOR_GLASS : inLvl === 0 ? B.DOOR : B.DOOR_TOP; continue; }
     if (p.F.kind === 'parking' && fl === 0 && isFrontWall && frontEdge && Math.abs(lx - p.door) <= 2 && inLvl < 2) { col[y] = 0; continue; } // inrit
     col[y] = facade(p, fl, inLvl, along, corner, rel, isFrontWall && frontEdge, lx);
+  }
+  if (p.plinthAt && p.plinthAt(lx, lz)) { // plint: plat dak met dakrand, deels groen dak
+    const y0 = F + h, edge = hN.some(v => v < h);
+    if (edge) { col[y0] = p.accent; return Math.max(y0, top); }
+    const green = p.seed < 0.4, inner = Math.max(...[1, 2].map(d => Math.min(p.height(lx - d, lz), p.height(lx + d, lz), p.height(lx, lz - d), p.height(lx, lz + d)) >= h ? 0 : 1)) === 0;
+    col[y0] = green && inner ? (hash(lx + b.x0, lz + b.z0, 31) < 0.08 ? B.LEAVES : B.GRASS) : B.GRAVEL;
+    if (!green && (lx * 7 + lz * 3 + b.id) % 23 === 0) { col[y0 + 1] = B.METAL; return Math.max(y0 + 1, top); } // installatie op het dak
+    return Math.max(y0, top);
   }
   return roofColumn(b, p, F, lx, lz, h, hN, col, top);
 }
@@ -296,9 +331,9 @@ function roofColumn(b, p, F, lx, lz, h, hN, col, top) {
     case 'crown': case 'spire': { // torenkroon: verlichte rand, technische ruimte en (soms) een spits
       col[y0] = p.roofMat;
       if (edge) { col[y0 + 1] = p.accent; col[y0 + 2] = (lx + lz) % 3 === 0 ? B.LAMP : p.accent; return Math.max(y0 + 2, top); }
-      const cx = p.W / 2, cz = p.D / 2, d = Math.hypot(lx - cx, lz - cz);
+      const cx = p.W / 2, cz = p.off + p.Dm / 2, d = Math.hypot(lx - cx, lz - cz);
       if (p.roof === 'spire' && d < 1.2) { for (let y = y0 + 1; y <= y0 + 30; y++) col[y] = y > y0 + 26 ? B.LAMP : B.METAL; return Math.max(y0 + 30, top); }
-      if (d < Math.min(p.W, p.D) * 0.22) { for (let y = y0 + 1; y <= y0 + 6; y++) col[y] = y === y0 + 6 ? p.roofMat : B.PANEL_DARK; return Math.max(y0 + 6, top); }
+      if (d < Math.min(p.W, p.Dm) * 0.22) { for (let y = y0 + 1; y <= y0 + 6; y++) col[y] = y === y0 + 6 ? p.roofMat : B.PANEL_DARK; return Math.max(y0 + 6, top); }
       return Math.max(y0, top);
     }
     case 'parkingRoof': // parkeerdak

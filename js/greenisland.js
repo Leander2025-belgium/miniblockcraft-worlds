@@ -390,6 +390,9 @@ function streetAt(x, z, u) {
   }
   return { street: false, bx, bz, fx, fz, g, hwX, hwZ };
 }
+export const BOULEVARD = { name: 'Grand Shopping Boulevard', x0: 129240, x1: 131160, z0: 27920, z1: 27942, terrace: 6,
+  mix: [['warenhuis', 2], ['winkelpand', 3], ['hotel', 0.6], ['stadspaleis', 0.8], ['luxeflat', 0.6]] };
+const NO_PLINTH = new Set(['kerk', 'school', 'sporthal', 'vrijstaand', 'halfopen', 'moderneVilla', 'tropenvilla', 'chalet', 'fabriek', 'museum', 'stadhuis']);
 // kavel (deterministisch uit het blok): 2 rijen kavels, breedte afhankelijk van de dichtheid
 function lotAt(x, z, u, st) {
   const { g, bx, bz, hwX, hwZ } = st, x0b = g.ox + bx * g.B + hwX, z0b = g.oz + bz * g.B + hwZ, x1b = g.ox + (bx + 1) * g.B, z1b = g.oz + (bz + 1) * g.B;
@@ -403,7 +406,10 @@ function lotAt(x, z, u, st) {
   const akind = area ? area.kind : null, style = u.p.style, capital = u.p.kind === 'capital';
   if (akind === 'airport' || akind === 'beach') return { garden: true };
   const mix = familyMix(akind, dens, style, capital), rowSeed = hash(bx * 13 + row, bz * 29 + (u.p.x | 0), 505);
-  const famRow = chooseFamily(mix, rowSeed), FR = FAMILIES[famRow];
+  // 18.2: Grand Shopping Boulevard (de Stationsboulevard tussen Grand Central en de Grand Mall): winkels en warenhuizen
+  // met terrassen ervoor
+  const boul = u.p === MUNK && x >= BOULEVARD.x0 && x <= BOULEVARD.x1 && ((row === 1 && Math.abs(z1b - BOULEVARD.z0) < 1) || (row === 0 && Math.abs(z0b - BOULEVARD.z1) < 1));
+  const famRow = boul ? chooseFamily(BOULEVARD.mix, rowSeed) : chooseFamily(mix, rowSeed), FR = FAMILIES[famRow];
   // kavels van links naar rechts (breedte binnen het bereik van het type; de laatste vult aan)
   let lx0 = x0b, li = 0, w = 0;
   for (;;) {
@@ -419,12 +425,17 @@ function lotAt(x, z, u, st) {
   if (r > 0.25 + dens * 1.2 && dens < 0.6) return { garden: true };
   // af en toe een ander type van dezelfde wijk (als de kavel ervoor past): geen eentonige straatwand
   let fam = famRow;
-  if (r > 0.82) { const alt = chooseFamily(mix, hash(id, 7, 507)), FA = FAMILIES[alt]; if (FA.lot[0] <= w + 2 && !!FA.attached === !!FR.attached) fam = alt; }
+  if (r > 0.82 && !boul) { const alt = chooseFamily(mix, hash(id, 7, 507)), FA = FAMILIES[alt]; if (FA.lot[0] <= w + 2 && !!FA.attached === !!FR.attached) fam = alt; }
   const F = FAMILIES[fam];
   if (w < Math.min(F.lot[0], 6) - 1) return { garden: true };
-  const side = F.attached ? 0 : Math.min(F.setback ?? 2, Math.max(1, (w - 8) / 2)), front = F.attached ? (dens > 0.6 ? 0 : 2) : (F.setback ?? 2);
-  const depth = Math.max(7, Math.min(Math.round(F.depth[0] + (F.depth[1] - F.depth[0]) * hash(id, 3, 508)), Math.floor(half - front - 3)));
+  const side = F.attached ? 0 : Math.min(F.setback ?? 2, Math.max(1, (w - 8) / 2)), front = boul ? BOULEVARD.terrace : F.attached ? (dens > 0.6 ? 0 : 2) : (F.setback ?? 2);
+  let depth = Math.max(7, Math.min(Math.round(F.depth[0] + (F.depth[1] - F.depth[0]) * hash(id, 3, 508)), Math.floor(half - front - 3)));
   const b = { x0: Math.round(lx0 + side), x1: Math.round(lx0 + w - side) - 1, id, face: row === 0 ? 'z0' : 'z1', fam };
+  // 18.2: dichte binnenstad: het gebouw loopt door tot een binnenhof van ± 8 m (achter het hoofdvolume een plint van
+  // 2–3 lagen), in plaats van een groot grasveld midden in elk bouwblok
+  let fullD = depth;
+  if (dens > 0.62 && (capital || dens > 0.75) && akind !== 'campus' && !NO_PLINTH.has(fam)) fullD = Math.max(depth, Math.floor(half - front - 4));
+  if (fullD > depth + 3) { b.mainD = depth; b.plinth = akind === 'cbd' || fam === 'winkelcentrum' ? 3 : 2; depth = fullD; }
   if (row === 0) { b.z0 = Math.round(z0b + front); b.z1 = b.z0 + depth; } else { b.z1 = Math.round(z1b - front) - 1; b.z0 = b.z1 - depth; }
   if (b.x1 - b.x0 < 4 || b.z1 - b.z0 < 6) return { garden: true };
   // hoogte: in het zakencentrum hoger naar het midden toe
@@ -432,24 +443,37 @@ function lotAt(x, z, u, st) {
   if (akind === 'cbd' && (fam === 'wolkenkrabber' || fam === 'woontoren' || fam === 'kantoor' || fam === 'hotel')) floors = Math.max(F.floors[0], Math.round(floors * (1.15 - Math.hypot(x - area.x, z - area.z) / area.r * 0.6)));
   if (F.attached) { if (li === 0) b.corner = -1; else if (nLast) b.corner = 1; }
   b.kind = F.kind; b.floors = floors; b.style = style; b.r = r; b.r2 = r2;
+  if (boul) { b.boulevard = row === 0 ? 'z0' : 'z1'; b.front = front; }
   return { b };
 }
 // vloerhoogte van een gebouw (eenmaal per kavel berekend, gecachet per tegel)
+let fitWhy = '';
 function fitLot(b, cache) {
-  const k = b.id + ':' + b.x0 + ':' + b.z0; let f = cache && cache.get(k);
+  const k = b.id + ':' + b.x0 + ':' + b.z0 + ':' + b.z1; let f = cache && cache.get(k);
   if (f !== undefined) return f;
   let lo = 1e9, hi = -1e9;
   for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2]]) { const h = G + natural(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h); }
   const fx = (b.x0 + b.x1) / 2, fz = b.face === 'z0' ? b.z0 - 3 : b.z1 + 3;
   const hd = Math.round(G + natural(fx, fz));
-  f = (hi - lo > 8 || lo < G) ? null : Math.max(Math.round(lo), Math.min(Math.round(hi), hd));
+  f = (hi - lo > 8 || lo < G) ? null : Math.max(Math.round(lo), Math.min(Math.round(hi), hd)); fitWhy = f === null ? 'helling' : '';
   // niet op het spoor of een nationale weg
-  if (f !== null) for (const L of LINES) if (!L.metro && !L.tram && L.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + BED + 4)) { f = null; break; }
-  if (f !== null) { const q = roadNear((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 10); if (q && q.d < Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + q.R.hw + (q.R.bike === 'none' ? 4 : 6)) f = null; }
-  if (f !== null && metroExitIn(b)) f = null;
+  if (f !== null) for (const L of LINES) if (!L.metro && !L.tram && L.near((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + BED + 4)) { f = null; fitWhy = 'spoor'; break; }
+  if (f !== null) { const q = roadNear((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + 10); if (q && q.d < Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2 + q.R.hw + (q.R.bike === 'none' ? 4 : 6)) { f = null; fitWhy = 'weg'; } }
+  if (f !== null && metroExitIn(b)) { f = null; fitWhy = 'metrotrap'; }
   if (f !== null && (nearLift(b.x0, b.z0, 8) || nearLift(b.x1, b.z1, 8) || nearLift((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, 8 + Math.max(b.x1 - b.x0, b.z1 - b.z0) / 2))) f = null; // niet onder een kabelbaan // metrotrap: de uitgang komt op een vrij pleintje
+  if (f === null && !fitWhy) fitWhy = 'kabelbaan';
   if (cache) cache.set(k, f);
   return f;
+}
+// 18.2: past de verdiepte kavel (met plint) niet (spoor, weg, helling), dan het gebouw zonder plint
+function lotFit(lot, cache) {
+  let F = fitLot(lot.b, cache);
+  if (F === null && lot.b.mainD) {
+    const b = lot.b, s = { ...b, mainD: 0, plinth: 0 };
+    if (b.face === 'z0') s.z1 = b.z0 + b.mainD; else s.z0 = b.z1 - b.mainD;
+    const F2 = fitLot(s, cache); if (F2 !== null) { lot.b = s; F = F2; }
+  }
+  lot.F = F; return lot;
 }
 // richting van de metrotrap per perronkant: +1 (naar het ene perroneinde), -1 (het andere) of 0 (geen trap: overal een spoorlijn aan de oppervlakte)
 const stairDirs = new Map();
@@ -497,7 +521,7 @@ for (const lm of LANDMARKS) {
     const g = gridFor(u.p), snap = (c, o, w) => { const n = Math.max(1, Math.ceil((w + 26) / g.B)), b0 = Math.round((c - o) / g.B - n / 2); return o + b0 * g.B + 24 + (n * g.B - 26) / 2; };
     x = snap(x, g.ox, lm.w); z = snap(z, g.oz, lm.d);
   }
-  const b = { x0: Math.round(x - lm.w / 2), x1: Math.round(x + lm.w / 2), z0: Math.round(z - lm.d / 2), z1: Math.round(z + lm.d / 2), kind: lm.kind, floors: lm.floors, name: lm.name, face: 'z1', landmark: true, id: BLD.length };
+  const b = { x0: Math.round(x - lm.w / 2), x1: Math.round(x + lm.w / 2), z0: Math.round(z - lm.d / 2), z1: Math.round(z + lm.d / 2), kind: lm.kind, floors: lm.floors, name: lm.name, face: 'z1', landmark: true, id: BLD.length, pool: !!lm.pool };
   BLD.push(b); bldGrid.add(b, b.x0 - 3, b.z0 - 3, b.x1 + 3, b.z1 + 3);
 }
 const AIRPORT = (() => { const a = AREAS.find(q => q.kind === 'airport'); return { name: 'Munkbay International Airport (GreenAir)', x0: a.x - 2600, x1: a.x + 2600, z0: a.z - 900, z1: a.z + 900, cx: a.x, cz: a.z }; })();
@@ -788,6 +812,17 @@ function buildingColumn(b, F, x, z, col, top) {
     col[top2] = roof; t = top2;
     if (b.kind === 'parliament' || b.kind === 'palace') { const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, r = Math.hypot(x - cx, z - cz); if (r < 14) { const dh = Math.round(Math.sqrt(Math.max(0, 196 - r * r)) * 0.8); for (let y = top2 + 1; y <= top2 + dh; y++) col[y] = B.COPPER; t = top2 + dh; if (r < 1) { col[t + 1] = B.POST; col[t + 2] = B.PAINT_GREEN; t += 2; } } }
     if (b.kind === 'hospital' && Math.abs(x - mid) < 6 && Math.abs(z - (b.z0 + b.z1) / 2) < 6) { col[top2] = B.PAINT_RED; }
+    // 18.2: dakterras van de Grand Mall (glazen borstwering, plantenbakken, banken, trapgat) en dakzwembaden van de strandhotels
+    const lx = x - b.x0, lz = z - b.z0, W = b.x1 - b.x0, D = b.z1 - b.z0, edgeD = Math.min(lx, W - lx, lz, D - lz);
+    if (b.kind === 'mall' || b.pool) {
+      col[top2] = b.kind === 'mall' ? ((lx >> 2) + (lz >> 2)) % 2 ? B.PLANKS : B.TILE : B.TILE;
+      if (edgeD === 0) { col[top2 + 1] = B.GLASS; t = top2 + 1; }
+      else if (b.pool && edgeD >= 5 && Math.abs(lx - W / 2) <= Math.max(4, W / 2 - 7) && Math.abs(lz - D / 2) <= Math.max(3, D / 2 - 8)) { col[top2] = B.TILE; col[top2 + 1] = B.WATER; t = top2 + 1; }
+      else if (b.pool && edgeD === 3 && lx % 3 === 0) { col[top2 + 1] = B.CHAIR; t = top2 + 1; } // ligstoelen
+      else if (b.kind === 'mall' && lx % 16 === 8 && lz % 16 === 8) { col[top2 + 1] = B.PLANTER; t = top2 + 1; }
+      else if (b.kind === 'mall' && lx % 16 === 12 && lz % 16 === 8) { col[top2 + 1] = B.BENCH; t = top2 + 1; }
+      else if (b.kind === 'mall' && edgeD > 3 && lx % 32 === 16 && lz % 32 === 20) { col[top2 + 1] = B.TREE_POT || B.PLANTER; col[top2 + 2] = B.LEAVES; t = top2 + 2; }
+    }
   } else {
     const longX = (b.x1 - b.x0) >= (b.z1 - b.z0), dEdge = longX ? Math.min(z - b.z0, b.z1 - z) : Math.min(x - b.x0, b.x1 - x);
     const roofY = top2 + Math.floor(Math.max(0, dEdge) * (b.style === 'berg' ? 0.75 : 0.6));
@@ -797,7 +832,7 @@ function buildingColumn(b, F, x, z, col, top) {
     if (b.style !== 'tropisch' && hash(x, z, 77) < 0.01 && dEdge > 2) { col[roofY + 1] = B.BRICK; t = roofY + 1; }
   }
   // binnen: trap (ladder) en wat meubels
-  if (inCore && x - b.x0 === 2 && z - b.z0 === 2 && b.floors > 1) for (let y = F + 1; y < top2; y++) col[y] = B.LADDER;
+  if (inCore && x - b.x0 === 2 && z - b.z0 === 2 && b.floors > 1) { for (let y = F + 1; y < top2; y++) col[y] = B.LADDER; if (b.kind === 'mall' || b.pool) { col[top2] = B.LADDER; col[top2 + 1] = 0; } } // trap naar het dakterras
   return Math.max(t, top);
 }
 
@@ -859,6 +894,14 @@ function mallInterior(b, lx, lz, W, D, fl, inLvl, fh) {
   const dIn = ((dIn0 - 1) % 24) + 1;
   if (dIn >= 19) { if (top && lx % 6 === 3) return B.LAMP; return 0; }
   if (dIn === 18) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE;
+  // 18.2: bioscoop (4 winkelbreedtes) op de voorlaatste verdieping: doek, oplopende stoelrijen, gedimd licht
+  if (fl === b.floors - 2 && side > 0 && u >= 6 && u <= 9 && dIn > 1) {
+    if (ux === 0 && u === 6) return inLvl === fh - 1 ? 0 : B.PANEL_DARK;
+    if (dIn === 17) return inLvl >= 1 && inLvl <= 4 ? B.PANEL_WHITE : B.PANEL_DARK; // doek
+    if (dIn >= 4 && dIn <= 14 && dIn % 2 === 0) { const step = Math.floor((14 - dIn) / 4); if (inLvl < step) return B.DARK_PLANKS; if (inLvl === step && ux % 12 !== 6) return B.CHAIR; }
+    if (top && ux === 6 && dIn === 3) return B.LAMP;
+    return 0;
+  }
   if (ux === 0) return inLvl === fh - 1 ? 0 : B.PANEL_WHITE; // tussenmuur
   if (dIn === 1) { if (Math.abs(ux - 6) <= 1 && inLvl < 3) return 0; return inLvl === 3 ? ((u + fl) % 2 ? B.AWNING_RED : B.AWNING_BLUE) : B.GLASS; } // pui
   if (top && ux === 6 && dIn % 6 === 3) return B.LAMP;
@@ -1343,7 +1386,31 @@ function fillColumnBelow(x, z, col, slope, ctx, h, top) {
       const st = streetAt(x, z, u);
       if (st.street) return streetColumn(st, u, x, z, col, top);
       const lot = lotAt(x, z, u, st);
-      if (lot.b && x >= lot.b.x0 - 1 && x <= lot.b.x1 + 1 && z >= lot.b.z0 - 1 && z <= lot.b.z1 + 1) { const F = fitLot(lot.b, ctx.lots); if (F !== null) { const r = lot.b.fam ? archColumn(lot.b, F, x, z, col, top, interior) : (x >= lot.b.x0 && x <= lot.b.x1 && z >= lot.b.z0 && z <= lot.b.z1 ? buildingColumn(lot.b, F, x, z, col, top) : -1); if (r >= 0) return r; } }
+      if (lot.b) lotFit(lot, ctx.lots);
+      if (lot.b && x >= lot.b.x0 - 1 && x <= lot.b.x1 + 1 && z >= lot.b.z0 - 1 && z <= lot.b.z1 + 1) { const F = lot.F; if (F !== null) { const r = lot.b.fam ? archColumn(lot.b, F, x, z, col, top, interior) : (x >= lot.b.x0 && x <= lot.b.x1 && z >= lot.b.z0 && z <= lot.b.z1 ? buildingColumn(lot.b, F, x, z, col, top) : -1); if (r >= 0) return r; } }
+      // 18.2: binnenhof in de dichte binnenstad: verhard (natuursteen), met hier en daar een boom en een bank
+      // 18.2: terras tussen de boulevard en de winkelgevel: tafels met stoelen, parasols, plantenbakken, af en toe een fontein
+      if (lot.b && lot.b.boulevard) {
+        const b = lot.b, dz = b.boulevard === 'z0' ? b.z0 - z : z - b.z1;
+        if (dz > 0 && dz <= b.front) {
+          for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.GRAVEL;
+          col[top] = B.SIDEWALK;
+          const ax = Math.floor(x), fx = ((ax % 96) + 96) % 96;
+          if (fx >= 44 && fx <= 50 && dz >= 1 && dz <= 5) { const e = fx === 44 || fx === 50 || dz === 1 || dz === 5; col[top + 1] = e ? B.MARBLE : B.WATER; if (!e && fx === 47 && dz === 3) { col[top + 2] = B.MARBLE; col[top + 3] = B.WATER; return top + 3; } return top + 1; } // fontein
+          if (dz === b.front) { if (ax % 8 === 0) { col[top + 1] = B.PLANTER; return top + 1; } return top; } // plantenbakken langs de stoep
+          const cx = ((ax % 5) + 5) % 5, cz = dz % 3;
+          if (cx === 2 && cz === 2) { col[top + 1] = B.TABLE; col[top + 2] = B.POST; col[top + 3] = (Math.floor(ax / 5) % 2) ? B.AWNING_RED : B.AWNING_BLUE; return top + 3; } // tafel met parasol
+          if ((cx === 1 || cx === 3) && cz === 2) { col[top + 1] = B.CHAIR; return top + 1; }
+          return top;
+        }
+      }
+      if (lot.b && u.dens > 0.62 && !lot.park) {
+        for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.GRAVEL;
+        col[top] = (Math.floor(x) % 8 === 0 || Math.floor(z) % 8 === 0) ? B.COBBLE : B.SIDEWALK;
+        if (treeSpot(x, z, 13, 0.35) && (x < lot.b.x0 - 2 || x > lot.b.x1 + 2 || z < lot.b.z0 - 2 || z > lot.b.z1 + 2)) treeKind = 1;
+        else if (hash(x, z, 12) < 0.004) { col[top + 1] = B.BENCH || B.PLANKS; return top + 1; }
+        return top;
+      }
       // tuin of park
       for (let y = Math.max(1, top - 3); y < top; y++) col[y] = B.DIRT;
       col[top] = lot.park ? (hash(x, z, 9) < 0.06 ? B.FLOWERS : B.GRASS) : (hash(x, z, 8) < 0.03 ? B.FLOWERS : B.GRASS);
@@ -1721,6 +1788,21 @@ export function _tramSpot(x, z) {
   return { y, p: u.p };
 }
 export { gridFor as _gridFor, areaAt as _areaAt };
+// voor de controles (tools/check-gi182-city.mjs): wat staat er op (x, z) in de bebouwde kom en waarom
+export function _lotInfo(x, z) {
+  const u = urbanAt(x, z); if (!u || u.dens <= 0.12) return { k: 'buiten' };
+  const area = areaAt(x, z); if (area && area.kind === 'beach') return { k: 'strand' };
+  if (inAirport(x, z)) return { k: 'luchthaven' };
+  for (const b of bldGrid.at(x, z)) if (x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1) return { k: 'landmark' };
+  if (Math.min(natural(x, z), 0) < -0.5) return { k: 'water' };
+  const st = streetAt(x, z, u); if (st.street) return { k: 'straat' };
+  const lot = lotAt(x, z, u, st);
+  if (lot.park) return { k: 'park', area: area && area.kind };
+  if (lot.garden) return { k: 'tuin', dens: u.dens, area: area && area.kind };
+  lotFit(lot, new Map()); const b = lot.b, inB = x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1, F = lot.F;
+  if (F === null) return { k: 'geen-gebouw', why: fitWhy, fam: b.fam };
+  return { k: inB ? 'gebouw' : 'erf', fam: b.fam, floors: b.floors };
+}
 
 // ---------- bussen (fase 5): echte buslijnen met haltes en een dienstregeling ----------
 // Streek-, snel- en bergbussen rijden over het nationale wegennet (kortste route), stadsbussen en de luchthavenshuttle

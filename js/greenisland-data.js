@@ -126,7 +126,8 @@ export const LANDMARKS = [
   { name: 'GreenAir hoofdkantoor', town: 'Munkbay', dx: -900, dz: 7600, w: 80, d: 50, floors: 8, kind: 'office', canon: true },
   { name: 'Nationale Bank (ViridCoin)', town: 'Munkbay', dx: 500, dz: 600, w: 60, d: 50, floors: 20, kind: 'office', canon: true },
   // 18.1 Greenisland Mega Revolution (voorstel, geen canon): groter centrum rond Grand Central, Mega Mall, hotels aan de baai
-  { name: 'Munkbay Mega Mall', town: 'Munkbay', dx: -700, dz: 520, w: 240, d: 130, floors: 4, kind: 'mall', canon: false },
+  { name: 'Munkbay Grand Mall', town: 'Munkbay', dx: -700, dz: 520, w: 240, d: 130, floors: 6, kind: 'mall', canon: false }, // 18.2: 6 lagen, bioscoop, dakterras
+
   { name: 'Grand Central Hotel', town: 'Munkbay', dx: 420, dz: 470, w: 56, d: 36, floors: 22, kind: 'hotel', canon: false },
   { name: 'Galerij Centraal', town: 'Munkbay', dx: 120, dz: 640, w: 150, d: 40, floors: 3, kind: 'shop', canon: false },
   { name: 'Passage Stationsplein', town: 'Munkbay', dx: -150, dz: -560, w: 140, d: 40, floors: 3, kind: 'shop', canon: false },
@@ -134,6 +135,10 @@ export const LANDMARKS = [
   { name: 'Marina Palace Hotel', town: 'Munkbay', dx: 5450, dz: 2400, w: 50, d: 40, floors: 12, kind: 'hotel', canon: false },
   { name: 'Hotel Promenade', town: 'Munkbay', dx: 5300, dz: 3700, w: 44, d: 30, floors: 9, kind: 'hotel', canon: false },
   { name: 'Viridian Sky Hotel', town: 'Munkbay', dx: 5200, dz: 4300, w: 50, d: 50, floors: 26, kind: 'hotel', canon: false },
+  // 18.2 Luxury Beach City (voorstel): strandresort met zwembad, boetiekhotel en luxe strandtoren
+  { name: 'Munkbay Beach Resort', town: 'Munkbay', dx: 5250, dz: 1800, w: 90, d: 46, floors: 7, kind: 'hotel', pool: true, canon: false },
+  { name: 'Boetiekhotel Zeezicht', town: 'Munkbay', dx: 5300, dz: 4900, w: 36, d: 28, floors: 6, kind: 'hotel', pool: true, canon: false },
+  { name: 'Strandtoren Residences', town: 'Munkbay', dx: 4900, dz: 5450, w: 46, d: 40, floors: 32, kind: 'hotel', pool: true, canon: false },
   { name: 'Vuurtoren Black Point', town: 'Black Point', dx: 0, dz: -1500, w: 8, d: 8, floors: 14, kind: 'lighthouse', canon: true },
 ];
 export const WRECK = { name: 'Wrak SS Viridonia (1923)', x: 91200, z: -200, canon: true };
