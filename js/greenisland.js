@@ -1788,6 +1788,40 @@ export function _tramSpot(x, z) {
   return { y, p: u.p };
 }
 export { gridFor as _gridFor, areaAt as _areaAt };
+// 18.2 Living Munkbay: de plekken voor de bewoners (js/society.js) uit de echte kavels van Munkbay (raster van 60 m,
+// één plek per gebouw): woningen met capaciteit naar verdiepingen, kantoren, winkels, hotels, industrie, campus,
+// parken en de trekpleisters (strand, promenade), plus de landmarks (ziekenhuis, universiteit, luchthaven, Grand Central)
+export function greenPlaces(R = 6500) {
+  const P = { home: [], kantoor: [], winkel: [], ziekenhuis: [], industrie: [], luchthaven: [], hotel: [], universiteit: [], vrij: [], station: [] }, seen = new Set();
+  for (let z = MUNK.z - R; z <= MUNK.z + R; z += 60) for (let x = MUNK.x - R; x <= MUNK.x + R; x += 60) {
+    const u = urbanAt(x, z); if (!u || u.dens <= 0.12 || u.p !== MUNK || inAirport(x, z)) continue;
+    const st = streetAt(x, z, u); if (st.street) continue;
+    const lot = lotAt(x, z, u, st);
+    if (lot.park) { if ((Math.floor(x / 60) + Math.floor(z / 60)) % 4 === 0) P.vrij.push({ x, z, name: 'Park' }); continue; }
+    if (!lot.b || seen.has(lot.b.id)) continue; seen.add(lot.b.id);
+    const b = lot.b, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2, k = b.kind;
+    if (k === 'house' || k === 'villa' || k === 'chalet') P.home.push({ x: cx, z: cz, cap: 3 });
+    else if (k === 'old' || k === 'apartment') { P.home.push({ x: cx, z: cz, cap: Math.max(4, b.floors * 4) }); if (b.r2 < 0.25) P.winkel.push({ x: cx, z: cz }); }
+    else if (k === 'shop') P.winkel.push({ x: cx, z: cz, name: b.boulevard ? BOULEVARD.name : undefined });
+    else if (k === 'office') P.kantoor.push({ x: cx, z: cz });
+    else if (k === 'tower') (b.fam === 'hotel' ? P.hotel : P.kantoor).push({ x: cx, z: cz });
+    else if (k === 'warehouse' || k === 'factory') P.industrie.push({ x: cx, z: cz });
+    else if (k === 'campus') P.universiteit.push({ x: cx, z: cz });
+    else if (k === 'museum' || k === 'church') P.vrij.push({ x: cx, z: cz });
+  }
+  for (const b of BLD) {
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (Math.hypot(cx - MUNK.x, cz - MUNK.z) > R + 3000) continue;
+    if (b.kind === 'hospital') P.ziekenhuis.push({ x: cx, z: cz, name: b.name });
+    else if (b.kind === 'university') P.universiteit.push({ x: cx, z: cz, name: b.name });
+    else if (b.kind === 'hotel') P.hotel.push({ x: cx, z: cz, name: b.name });
+    else if (b.kind === 'mall' || b.kind === 'shop') for (let i = 0; i < 6; i++) P.winkel.push({ x: cx, z: cz, name: b.name }); // grote trekkers wegen zwaarder
+    else if (b.kind === 'office') P.kantoor.push({ x: cx, z: cz, name: b.name });
+  }
+  for (let i = 0; i < 8; i++) P.luchthaven.push({ x: AIRPORT.cx + (i - 4) * 300, z: AIRPORT.cz, name: AIRPORT.name });
+  P.station.push({ x: GCm.CX, z: GCm.CZ, name: 'Munkbay Grand Central' });
+  for (let z = BAY.z0; z <= BAY.z1; z += 250) P.vrij.push({ x: BAY.x0 + 40, z, name: 'Strandpromenade' }); // strand en promenade
+  return P;
+}
 // voor de controles (tools/check-gi182-city.mjs): wat staat er op (x, z) in de bebouwde kom en waarom
 export function _lotInfo(x, z) {
   const u = urbanAt(x, z); if (!u || u.dens <= 0.12) return { k: 'buiten' };
