@@ -266,7 +266,10 @@ export class FarView {
     // grond onder hoge gebouwen: het laagste punt in de buurt (5 × 5 vakken), anders worden torens spitse 'bergen'
     let gmin = null;
     if (lod.g && this.spec.cityLod) { gmin = new Float32Array(n * n); for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { let m = 1e9; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const xx = Math.max(0, Math.min(n - 1, x + dx)), zz = Math.max(0, Math.min(n - 1, z + dz)); m = Math.min(m, lod.g[zz * n + xx]); } gmin[z * n + x] = m; } }
-    const H = (x, z) => { const i = Math.max(0, Math.min(n - 1, z)) * n + Math.max(0, Math.min(n - 1, x)); return (gmin ? Math.min(lod.h[i], gmin[i] + 4) : lod.h[i]) + 1; };
+    // TERRANOVA 18.2: met de echte grond (lod.b, zelfgegenereerde wereld) volgt het oppervlak de grond en staan gebouwen
+    // er als rechte blokken op (zie onder); zonder lod.b de oude benadering
+    const H = lod.b ? (x, z) => { const i = Math.max(0, Math.min(n - 1, z)) * n + Math.max(0, Math.min(n - 1, x)); return (lod.b[i] ? lod.g[i] : Math.min(lod.h[i], lod.g[i] + 4)) + 1; }
+      : (x, z) => { const i = Math.max(0, Math.min(n - 1, z)) * n + Math.max(0, Math.min(n - 1, x)); return (gmin ? Math.min(lod.h[i], gmin[i] + 4) : lod.h[i]) + 1; };
     const C = (x, z, k) => lod.c[(Math.max(0, Math.min(n - 1, z)) * n + Math.max(0, Math.min(n - 1, x))) * 3 + k] / 255;
     const X0 = tx * this.T, Z0 = tz * this.T;
     // hoekpunten op de vakgrenzen: gemiddelde van de 4 vakken eromheen
@@ -287,12 +290,35 @@ export class FarView {
     const base = pos.length / 3;
     for (const v of ring) { pos.push(pos[v * 3], pos[v * 3 + 1] - 6, pos[v * 3 + 2]); col.push(col[v * 3] * 0.8, col[v * 3 + 1] * 0.8, col[v * 3 + 2] * 0.8); side.push(0); }
     for (let i = 0; i < ring.length - 1; i++) { const a = ring[i], b = ring[i + 1], a2 = base + i, b2 = base + i + 1; idx.push(a, a2, b2, a, b2, b, a, b2, a2, a, b, b2); }
+    if (lod.b) this.boxes(lod, n, s, X0, Z0, pos, col, side, idx);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     g.setAttribute('side', new THREE.Float32BufferAttribute(side, 1));
     g.setIndex(idx); g.computeBoundingSphere();
     return g;
+  }
+  // gebouwen als rechte blokken (vakken met lod.b), met dezelfde gevel-shading als buildCity; buren met hetzelfde dak
+  // delen geen muur. Zo blijven wolkenkrabbers torens en worden ze geen schuine bergen.
+  boxes(lod, n, s, X0, Z0, pos, col, side, idx) {
+    const quad = (a, b, c, d, rgb, shade, isSide) => {
+      const o = pos.length / 3;
+      for (const v of [a, b, c, d]) { pos.push(v[0], v[1], v[2]); col.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade); side.push(isSide); }
+      idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    };
+    const on = (x, z) => x >= 0 && z >= 0 && x < n && z < n && lod.b[z * n + x];
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const i = z * n + x; if (!lod.b[i]) continue;
+      const g0 = lod.g[i] + 1, y1 = lod.h[i] + 1, rgb = [lod.c[i * 3] / 255, lod.c[i * 3 + 1] / 255, lod.c[i * 3 + 2] / 255];
+      const x0 = X0 + x * s, x1 = x0 + s, z0 = Z0 + z * s, z1 = z0 + s;
+      quad([x0, y1, z0], [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], rgb, 1.0, 0);
+      const sideRgb = rgb.map(v => v * 0.85 + 0.08), sd = this.sideId(x0 + s / 2, z0 + s / 2);
+      const yb = (nx, nz) => on(nx, nz) ? Math.max(g0 - 1, lod.h[nz * n + nx] + 1) : Math.min(g0, (nx >= 0 && nz >= 0 && nx < n && nz < n ? lod.g[nz * n + nx] + 1 : g0)) - 1;
+      if (yb(x - 1, z) < y1) quad([x0, yb(x - 1, z), z0], [x0, yb(x - 1, z), z1], [x0, y1, z1], [x0, y1, z0], sideRgb, 0.78, sd);
+      if (yb(x + 1, z) < y1) quad([x1, yb(x + 1, z), z1], [x1, yb(x + 1, z), z0], [x1, y1, z0], [x1, y1, z1], sideRgb, 0.78, sd);
+      if (yb(x, z - 1) < y1) quad([x1, yb(x, z - 1), z0], [x0, yb(x, z - 1), z0], [x0, y1, z0], [x1, y1, z0], sideRgb, 0.64, sd);
+      if (yb(x, z + 1) < y1) quad([x0, yb(x, z + 1), z1], [x1, yb(x, z + 1), z1], [x1, y1, z1], [x0, y1, z1], sideRgb, 0.64, sd);
+    }
   }
   // verberg verre blokken waar de echte tegel geladen is
   update(env, far, tiles, px, pz) { // verre blokken alleen verbergen als de echte tegel helemaal opgebouwd is

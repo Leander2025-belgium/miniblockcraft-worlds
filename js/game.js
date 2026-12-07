@@ -1566,7 +1566,7 @@ export class Game {
       if (this.tiled && this.tiled.spec.megatower) import('./megatower.js').then((M) => { const T = this.travelers; if (!T) return; T.tower = { at: (p) => { if (!M.inTowerBox(p.x, p.z)) return null; const f = M.floorAt(Math.floor(p.y)); return { f, zone: M.zoneOf(f), y: M.floorY(f) }; } }; }).catch((e) => console.error(e));
       if (this.tiled && this.tiled.spec.megatower) { const T = this.travelers; import('./megaplan.js').then((m) => { if (this.travelers === T) T.journey = { plan: m.plan, planAsync: planAsyncOf(), places: m.PLACES, hour: () => this.settings.hour ?? 12 }; }).catch((e) => console.error(e)); }
       // bewoners met een dagritme (TERRANOVA 16 fase 5, js/society.js): de reizigers zijn bewoners die nu echt onderweg zijn
-      if (this.tiled && this.tiled.spec.megatower && this.settings.bewoners !== false) { const T = this.travelers; this.societyOn().then((S) => { if (S && this.travelers === T) T.society = S; }).catch((e) => console.error(e)); }
+      if (this.tiled && (this.tiled.spec.megatower || this.tiled.spec.greenisland) && this.settings.bewoners !== false) { const T = this.travelers; this.societyOn().then((S) => { if (S && this.travelers === T) T.society = S; }).catch((e) => console.error(e)); }
     }
     return this.travelers;
   }
@@ -2133,7 +2133,14 @@ export class Game {
   }
   // de bevolking van Megatower City (één keer opgebouwd, ± 0,1 s); dag van de week: instelling 'dag' (scherm Bewoners), anders een gewone werkdag (dinsdag)
   societyOn() {
-    if (this.societyP) return this.societyP;
+    const wk = this.tiled?.spec?.greenisland ? 'green' : 'mega'; // per wereld eigen bewoners
+    if (this.societyP && this.societyK === wk) return this.societyP;
+    this.societyK = wk; this.societyP = null; this.society = null;
+    // 18.2: in Greenisland de bewoners van Munkbay (js/greenisland.js greenPlaces)
+    if (this.tiled?.spec?.greenisland) return (this.societyP = Promise.all([import('./society.js'), import('./greenisland.js')]).then(([S, W]) => {
+      const soc = new S.Society(W.greenPlaces(), { n: 12000, zoneName: W.zoneName, seed: 1822 });
+      return (this.society = { soc, dow: () => (Number.isInteger(this.settings.dag) ? this.settings.dag : 2), stats: { reizen: 0, geenBewoner: 0 } });
+    }));
     return (this.societyP = Promise.all([import('./society.js'), import('./megacity.js')]).then(([S, M]) => {
       const soc = new S.Society(S.megaPlaces(M), { n: 12000, zoneName: M.zoneName });
       return (this.society = { soc, dow: () => (Number.isInteger(this.settings.dag) ? this.settings.dag : 2), stats: { reizen: 0, geenBewoner: 0 } });
@@ -2245,7 +2252,7 @@ export class Game {
     for (const [id, key] of [['set-shadows', 'shadows'], ['set-auto', 'auto'], ['set-bewoners', 'bewoners'], ['set-realism', 'realism']]) {
       const el = document.getElementById(id); if (!el) continue;
       el.checked = this.settings[key] !== false;
-      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'realism') this.mega?.setRealism?.(el.checked); if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega ? S : null; }); else this.travelers.society = null; } }); }
+      if (!el.dataset.bound) { el.dataset.bound = '1'; el.addEventListener('change', () => { this.settings[key] = el.checked; if (key === 'realism') this.mega?.setRealism?.(el.checked); if (key === 'auto' && !el.checked) { this.tune = null; this.autoLow = false; this.adaptive = null; this.viewCut = 0; this.applyQuality(); } saveSettings(this.settings); if (key === 'bewoners' && this.travelers) { if (el.checked) this.societyOn().then((S) => { if (this.travelers) this.travelers.society = this.mega || this.isGreen() ? S : null; }); else this.travelers.society = null; } }); }
     }
     const lodR = document.getElementById('set-lod');
     if (lodR) {
