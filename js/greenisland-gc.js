@@ -251,7 +251,12 @@ export function paxDoor(L, dir, sv) { const k = trackFor(sv, L.id, dir); return 
 // x-banden (xr = x - CX): bus -208..-160, hal -150..150 (trappen/liften van de perrons), tram 160..208
 export const BUS = { xr0: -208, xr1: -160, lane: [-207, -193], bays: 15 };
 export const TRAM = { xr0: 161, xr1: 208, tracks: 10 };
-export const METRO = { y: GL - 6, tracks: 10, xr0: -140, xr1: 140, mids: [-100, -50, 0, 50, 100] }; // perronvloer op y, sporen een blok lager
+export const TRAM_FAN_O = O_MAX - 75; // 18.2: noordelijk deel van het tramstation: wisselwaaier naar de straat (geen perrons)
+export const METRO = { y: GL - 11, tracks: 10, xr0: -140, xr1: 140, mids: [-100, -50, 0, 50, 100] }; // perronvloer op y, sporen een blok lager
+// 18.2: metrolijnen die door de hal rijden (o van het spoormidden van hun perron); hun sporen lopen door de kopwanden
+export const METRO_THRU = new Set();
+export const METRO_RAIL_Y = METRO.y - 1;
+export const inMetroHall = (x, z) => Math.abs(x - CX) <= METRO.xr1 + 4 && Math.abs(z - CZ) < 128;
 export const SHOPS = { xr0: -140, xr1: 140, unit: 12 };
 const BAY_O0 = O_MIN - 4, BAY_W = (O_MAX - O_MIN + 8) / BUS.bays;
 export const BAYS = Array.from({ length: BUS.bays }, (_, i) => ({ n: i + 1, o0: BAY_O0 + i * BAY_W, o1: BAY_O0 + (i + 1) * BAY_W }));
@@ -285,7 +290,7 @@ export function lowerColumn(x, o, col, open) {
       if (o < O_MIN + 2) { set(GL + 1, B.PAINT_RED); } // stootjuk aan het zuideinde
       return t; }
     const pair = Math.floor((xr - TRAM.xr0) / 9.4), px = xr - TRAM.xr0 - pair * 9.4;
-    if (pair >= 0 && pair < 5 && px > 3.2 && px < 6.2 && o > O_MIN + 2 && o < O_MAX - 2) {
+    if (pair >= 0 && pair < 5 && px > 3.2 && px < 6.2 && o > O_MIN + 2 && o < TRAM_FAN_O - 2) {
       const e = Math.min(px - 3.2, 6.2 - px);
       set(GL + 1, e < 0.6 ? B.LINE_YELLOW : B.TILE);
       const oi = Math.round(o);
@@ -320,20 +325,22 @@ export function lowerColumn(x, o, col, open) {
   if (xr >= METRO.xr0 - 4 && xr <= METRO.xr1 + 4 && o > -128 && o < 128) {
     const my = METRO.y, wall = xr < METRO.xr0 - 2 || xr > METRO.xr1 + 2 || o < -126 || o > 126;
     for (let y = my - 3; y < GL; y++) col[y] = B.CONCRETE;
+    const thru = METRO.mids.find(m => METRO_THRU.has(m) && Math.abs(o - m) < 7.6);
+    if (wall && thru !== undefined && (xr < METRO.xr0 - 2 || xr > METRO.xr1 + 2)) { for (let y = my; y <= my + 7; y++) col[y] = 0; col[my - 1] = Math.abs(Math.abs(o - thru) - 4) < 1.8 ? (Math.abs(Math.abs(Math.abs(o - thru) - 4) - 0.72) < 0.3 ? B.METAL : B.BALLAST) : B.CONCRETE; return t; } // tunnelmond
     if (wall) return t;
     for (let y = my + 1; y < GL - 1; y++) col[y] = 0; col[GL - 1] = B.CONCRETE;
     const mt = METRO_TRACKS.find(q => Math.abs(o - q.o) < 1.8), mid = METRO.mids.find(m => Math.abs(o - m) < 2.2);
-    if (mt) { col[my] = 0; col[my - 1] = Math.abs(Math.abs(o - mt.o) - 0.72) < 0.3 ? B.METAL : B.BALLAST; if (xr < METRO.xr0 + 1 || xr > METRO.xr1 - 1) col[my] = B.PAINT_RED; }
+    if (mt) { col[my] = 0; col[my - 1] = Math.abs(Math.abs(o - mt.o) - 0.72) < 0.3 ? B.METAL : B.BALLAST; if ((xr < METRO.xr0 + 1 || xr > METRO.xr1 - 1) && !METRO.mids.some(m => METRO_THRU.has(m) && Math.abs(mt.o - m) < 5)) col[my] = B.PAINT_RED; }
     else if (mid !== undefined) {
       const e = 2.2 - Math.abs(o - mid); col[my] = e < 0.6 ? B.LINE_YELLOW : B.TILE;
       // trap met roltrap (6 treden) van de hal naar het perron, aan het oosteinde van het midden
-      const u = Math.floor(xr); if (u >= 0 && u < 6 && Math.abs(o - mid) <= 1.5) { const fy = GL - 1 - u; for (let y = fy + 1; y <= GL; y++) col[y] = 0; for (let y = my; y < fy; y++) col[y] = B.CONCRETE; col[fy] = o - mid > 0.5 ? B.ESCALATOR : B.TILE; }
+      const u = Math.floor(xr); if (u >= 0 && u < GL - 1 - my && o - mid >= -1 && o - mid <= 0) { const fy = GL - 1 - u; for (let y = fy + 1; y <= GL; y++) col[y] = 0; for (let y = my; y < fy; y++) col[y] = B.CONCRETE; col[fy] = o === mid ? B.ESCALATOR : B.TILE; } // trap 2 m breed: vrij van het profiel van de metro (sporen op 4 m)
       else if (Math.abs(o - mid) < 0.6 && ((Math.round(xr) % 30) + 30) % 30 === 15) { col[my + 1] = B.POST; col[my + 2] = B.DEPARTURE_BOARD; }
-      else if (Math.abs(Math.abs(o - mid) - 1.4) < 0.4 && ((Math.round(xr) % 30) + 30) % 30 === 7) col[my + 1] = B.BENCH;
+      else if (Math.abs(o - mid) < 0.6 && ((Math.round(xr) % 30) + 30) % 30 === 7) col[my + 1] = B.BENCH;
     } else col[my] = B.TILE;
     if (Math.round(xr) % 10 === 0 && Math.round(o) % 10 === 0 && !col[GL - 2]) col[GL - 2] = B.LAMP;
     // trapgat in de hal: borstwering
-    if (mid !== undefined && xr >= -1 && xr < 7 && Math.abs(o - mid) > 1.5 && Math.abs(o - mid) <= 2.3) set(GL + 1, B.GLASS);
+    if (mid !== undefined && xr >= -1 && xr < GL - my && Math.abs(o - mid) > 1 && Math.abs(o - mid) <= 2.3) set(GL + 1, B.GLASS);
   }
   return t;
 }

@@ -36,11 +36,23 @@ if (lifts !== 30) bad(`liften ${lifts}/30`); if (stairs !== 30) bad(`trappen ${s
   for (const t of GC.METRO_TRACKS) { let ok = 0; for (const xr of [-100, 40, 120]) { const x = GC.CX + xr, z = Math.round(GC.CZ + t.o); if (at(x, GC.METRO.y - 1, z) && !at(x, GC.METRO.y, z) && !at(x, GC.METRO.y + 3, z)) ok++; } if (ok === 3) metro++; }
   for (const side of [-1, 1]) for (let u = 0; u < (GC.SHOPS.xr1 - GC.SHOPS.xr0) / GC.SHOPS.unit; u++) { const x = GC.CX + GC.SHOPS.xr0 + u * GC.SHOPS.unit + 6, z = side < 0 ? GC.CZ + GC.SB.o0 + 4 : GC.CZ + GC.SB.o1 - 4; if (at(x, GL, z) === B.PLANKS) shops++; }
   // metrotrap: van de hal (GL) per trede omlaag tot het metroperron
-  let stairs = 0; for (const m of GC.METRO.mids) { const z = Math.round(GC.CZ + m); let ok = true; for (let u = 0; u < 6; u++) { const fy = GL - 1 - u; if (!at(GC.CX + u, fy, z) || at(GC.CX + u, fy + 1, z) || at(GC.CX + u, fy + 2, z)) ok = false; } if (ok) stairs++; }
+  let stairs = 0; for (const m of GC.METRO.mids) { const z = Math.round(GC.CZ + m); let ok = true; for (let u = 0; u < GL - 1 - GC.METRO.y; u++) { const fy = GL - 1 - u; if (!at(GC.CX + u, fy, z) || at(GC.CX + u, fy + 1, z) || at(GC.CX + u, fy + 2, z)) ok = false; } if (ok) stairs++; }
   Object.assign(out, { busperrons: bays, busbaanVrij: lane, tramsporen: tram, metrosporen: metro, metrotrappen: stairs, winkels: shops });
   if (bays !== 15) bad(`busperrons ${bays}/15`); if (tram !== 10) bad(`tramsporen ${tram}/10`); if (metro !== 10) bad(`metrosporen ${metro}/10`); if (stairs !== 5) bad(`metrotrappen ${stairs}/5`); if (shops < 40) bad('winkels ' + shops);
   const A = await import('../js/greenisland.js'); const gcBus = A.BUS_LINES.filter(L => L.stations[0] && L.stations[0].name === 'Munkbay Grand Central Busstation').map(L => L.id);
-  out.bussenVanafGC = gcBus; if (gcBus.length < 3) bad('streekbussen niet aan Grand Central: ' + gcBus.join(','));
+  out.bussenVanafGC = gcBus.length; if (gcBus.length < 50) bad('minder dan 50 buslijnen vanaf Grand Central: ' + gcBus.length);
+  // 18.2: metrolijnen stoppen in de metrohal (perron op de hal, sporen op de geplaatste railstaven), trams in het tramstation
+  const mHal = [], tGC = [];
+  for (const L of NET.LINES) {
+    if (L.metro) { const st = L.stations.find(t => t.name === 'Munkbay-Centraal'); if (!st) continue; const p = L.at(st.s), o = Math.round(p.z - GC.CZ);
+      if (GC.inMetroHall(p.x, p.z) && Math.round(p.y) === GC.METRO_RAIL_Y && GC.METRO.mids.includes(o)) {
+        const off = NET.trackOffset(L, st.s); let ok = 0; for (const sd of [-1, 1]) { const z = Math.floor(p.z + sd * off); if (at(Math.floor(p.x) + 20, GC.METRO_RAIL_Y, z) && !at(Math.floor(p.x) + 20, GC.METRO_RAIL_Y + 2, z)) ok++; }
+        if (ok === 2) mHal.push(L.id); else bad(`${L.id}: sporen in de metrohal niet vrij`); } }
+    if (L.tram && L.gcTram) { const st = L.stations[0], p = L.at(st.s); if (GC.inStation(p.x, p.z) && Math.round(p.y) === GC.GL) tGC.push(L.id); }
+  }
+  out.metroDoorHal = mHal; out.tramsVanafGC = tGC;
+  if (mHal.length < 5) bad('minder dan 5 metrolijnen door de metrohal: ' + mHal.join(',')); if (tGC.length < 5) bad('minder dan 5 tramlijnen vanaf het tramstation: ' + tGC.join(','));
+  const sv = NET.SERVICES; for (const id of [...mHal, ...tGC]) if (!sv.some(v => v.line === id)) bad(`${id}: geen dienst`);
 }
 // 1: rijwegen
 const LINES = NET.LINES.filter(GC.isGCLine), Y = GC.yardIndex(LINES);

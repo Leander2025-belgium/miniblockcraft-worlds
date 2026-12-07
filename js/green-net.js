@@ -6,6 +6,8 @@ import { rawHeight, coastDist } from './greenisland-terrain.js';
 import { LINE_PLAN, METRO_LINES, G, CENTRAL } from './greenisland-data.js';
 import { RAIL } from './greenisland-routes.js';
 import { TRAMS } from './greenisland-trams.js';
+import { GC_TRAM_TRACK } from './greenisland-trams-gc.js'; // 18.2: voegt T16–T20 (vanaf Grand Central) aan TRAMS toe
+import * as GCm from './greenisland-gc.js';
 import { Y as GC_Y, FLAT_W, FLAT_E, LINES_GC, nearYard as gcRegion } from './greenisland-gc.js';
 
 // grond voor het hellingsprofiel: onder zee diep (het spoor duikt in een tunnel), op land de echte grond
@@ -22,22 +24,30 @@ function metroWay(plan) {
     if (p.wp) { pts.push([p.x, p.z]); continue; }
     const a = v[Math.max(0, i - 1)], b = v[Math.min(v.length - 1, i + 1)];
     let dx = b.x - a.x, dz = b.z - a.z; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
-    const h = p.len / 2 + 40;
-    if (i === 0) pts.push([p.x - dx * (h + 90), p.z - dz * (h + 90)]); // kopspoor achter het eindstation
-    pts.push([p.x - dx * h, p.z - dz * h], [p.x, p.z], [p.x + dx * h, p.z + dz * h]);
-    if (i === v.length - 1) pts.push([p.x + dx * (h + 90), p.z + dz * (h + 90)]);
+    if (p.gc !== undefined) { dx = Math.sign(dx) || 1; dz = 0; } // 18.2: door de metrohal van Grand Central (oost-west)
+    const h = p.gc !== undefined ? 380 : p.len / 2 + 40;
+    const k0 = i === 0 && p.gc !== undefined ? 220 : h, k1 = i === v.length - 1 && p.gc !== undefined ? 220 : h; // 18.2: kopspoor in Grand Central net voorbij de hal
+    if (i === 0 && p.gc === undefined) pts.push([p.x - dx * (h + 90), p.z - dz * (h + 90)]); // kopspoor achter het eindstation
+    pts.push([p.x - dx * k0, p.z - dz * k0], [p.x, p.z], [p.x + dx * k1, p.z + dz * k1]);
+    if (i === v.length - 1 && p.gc === undefined) pts.push([p.x + dx * (h + 90), p.z + dz * (h + 90)]);
   }
   let q = pts;
   for (let it = 0; it < 3; it++) { const r = [q[0]]; for (let i = 0; i < q.length - 1; i++) { const a = q[i], b = q[i + 1]; r.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } r.push(q[q.length - 1]); q = r; }
   return q;
 }
 function build() {
-  const lines = [], trams = [];
+  const lines = [], trams = [], levels0 = new Map();
   for (const [id, plan] of [...Object.entries(LINE_PLAN), ...Object.entries(METRO_LINES)]) {
     const L = new RLine(id, plan, plan.metro ? metroWay(plan) : RAIL[id], groundFor(plan), coverFor(plan));
     L.metro = !!plan.metro;
     L.international = plan.international || null;
     L.findStations();
+    // 18.2: lijnen door de metrohal van Grand Central: perron op de hal, sporen op 4 m van het midden (eilandperron)
+    const gv = plan.metro && plan.via.find(v => v.gc !== undefined);
+    if (gv) { GCm.METRO_THRU.add(gv.gc); const st = L.stations.find(t => t.name === gv.name), c = st.s;
+      levels0.set(gv.name + ':' + id, GCm.METRO_RAIL_Y); st.flat0 = st.flat1 = 120;
+      for (let s = Math.max(0, c - 420); s <= Math.min(L.len, c + 420); s += 8) { const p = L.at(s); if (GCm.inRegion(p.x, p.z) || GCm.inStation(p.x, p.z)) L.anchors.push({ s, y: GCm.METRO_RAIL_Y }); }
+      L.trackAt = (s) => { const d = Math.abs(s - c), k = Math.max(0, Math.min(1, (d - 200) / 60)); return 4 + (TRACK - 4) * k * k * (3 - 2 * k); }; }
     for (const st of L.stations) if (st.central) { const e = LINES_GC[id] && LINES_GC[id].tx < 0; st.flat0 = e ? FLAT_E : FLAT_W; st.flat1 = (e ? FLAT_W : FLAT_E) + (LINES_GC[id] && LINES_GC[id].flatE || 0); } // 18.1: Grand Central op +1, vlak tot voorbij de wisselstraten
     lines.push(L);
   }
@@ -48,12 +58,17 @@ function build() {
     L.tram = true; L.metro = false; L.international = null;
     L.findStations();
     for (let i = 0; i < L.n; i++) { const f = L.s[i] / 8, k = Math.min(t.ys.length - 2, Math.floor(f)); L.y[i] = Math.round(t.ys[k] + (t.ys[k + 1] - t.ys[k]) * (f - k)); }
+    if (t.yAt) for (let i = 0; i < L.n; i++) L.y[i] = t.yAt(L.x[i], L.z[i]);
+    if (t.gc) { // 18.2: in de hal sporen op 3,1 m (eilandperron), na de noordgevel op 2,5 m (tramzone in de straat)
+      let sg = 0; for (let i = 0; i < L.n; i++) if (L.z[i] > GCm.CZ + GCm.SB.o1 + 6) { sg = L.s[i]; break; }
+      L.gcTram = t.gc; L.trackAt = (s) => { const k = Math.max(0, Math.min(1, (s - sg) / 20)); return GC_TRAM_TRACK + (TRACK - GC_TRAM_TRACK) * k; }; }
     for (const st of L.stations) st.y = Math.round(L.at(st.s).y);
     L.kind.fill(0); L.tunnels = []; L.viaducts = [];
     trams.push(L);
   }
   // Munkbay Central ligt op straatniveau (ook voor de lijnen die daarna onder de stad duiken)
-  const levels = new Map([['Munkbay Central', GC_Y]]); // 18.1: Munkbay Grand Central ligt op +1 (13 m boven de straat)
+  levels0.set('Munkbay-Centraal:M1', GCm.METRO_RAIL_Y - 12); // 18.2: M1 kruist onder de metrohal-lijnen door
+  const levels = new Map([['Munkbay Central', GC_Y], ...levels0]); // 18.1: Munkbay Grand Central ligt op +1 (13 m boven de straat)
   void CENTRAL;
   for (const L of lines) L.profile(levels);
   for (const L of lines) L.buildGrid();
@@ -66,7 +81,7 @@ function build() {
       const q = A.near(Bl.x[i], Bl.z[i], 6);
       if (!q) continue;
       if (A.stationAt(q.s) || Bl.stationAt(Bl.s[i])) continue;
-      if (gcRegion(Bl.x[i], Bl.z[i])) continue; // 18.1: in de wisselstraat van Grand Central gelijkvloers (rijwegvergrendeling)
+      if (gcRegion(Bl.x[i], Bl.z[i]) && !A.metro && !Bl.metro) continue; // 18.1: in de wisselstraat van Grand Central gelijkvloers (rijwegvergrendeling)
       const dA = A.at(q.s), dB = Bl.at(Bl.s[i]);
       void dA; void dB; // ook bijna evenwijdige lijnen die over elkaar zouden lopen, worden gescheiden
       if (crossings.some(c => c.b === Bl && Math.abs(c.sb - Bl.s[i]) < 200)) continue;
@@ -83,6 +98,16 @@ function build() {
     // tussen twee kruisingen met de tramstraat niet tussendoor naar beneden (geen spoor op straathoogte door de stad)
     const mine = L.anchors.filter(a => a.y > 0 && pre.has(L)).sort((a, b) => a.s - b.s);
     for (let k = 1; k < mine.length; k++) if (mine[k].s - mine[k - 1].s > 8 && mine[k].s - mine[k - 1].s < 1600) for (let s = mine[k - 1].s + 8; s < mine[k].s; s += 8) L.anchors.push({ s, y: Math.max(mine[k - 1].y, mine[k].y) });
+  }
+  // 18.2: andere metrolijnen kruisen onder de metrohal-lijnen door (minstens 11 m lager, niet in de wisselstraat-uitzondering)
+  { const hall = lines.filter(L => L.metro && L.trackAt);
+    for (const L of lines) if (L.metro && !L.trackAt) for (let s = 0; s < L.len; s += 8) { const p = L.at(s); if (L.stationAt(s)) continue;
+      for (const H of hall) { const q = H.near(Math.floor(p.x), Math.floor(p.z), 18); if (q && p.y > q.y - 11) { L.anchors.push({ s, y: q.y - 11 }); pre.add(L); break; } } } }
+  // 18.2: metrolijnen van de metrohal liggen ondiep (11 m onder de straat): waar ze schuin naast een spoorlijn lopen
+  // (geen echte kruising, < 16 m opzij), duiken ze minstens 10,5 m onder dat spoor
+  for (const L of lines) if (L.metro && L.trackAt) {
+    for (let s = 0; s < L.len; s += 8) { const p = L.at(s); if (L.stationAt(s) || GCm.inRegion(p.x, p.z) || GCm.inStation(p.x, p.z)) continue;
+      for (const A of lines) if (!A.metro && !A.tram && A !== L) { const q = A.near(Math.floor(p.x), Math.floor(p.z), 16); if (q && Math.abs(q.y - p.y) < 10.5 && q.y > p.y - 2) { L.anchors.push({ s, y: q.y - 10.5 }); pre.add(L); } } }
   }
   for (const L of pre) { L.profile(levels); L.buildGrid(); }
   // alleen bijsturen als de twee sporen niet al ver genoeg boven elkaar liggen
