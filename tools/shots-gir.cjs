@@ -45,7 +45,10 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     await p.waitForTimeout(500);
     await p.screenshot({ path: path.join(out, name + '.png'), timeout: 180000 });
     await p.evaluate(() => document.querySelectorAll('.ov').forEach(e => e.style.display = ''));
-    console.log(name, 'ok');
+    // 18.2: tekenopdrachten, driehoeken, geometrieën en JS-geheugen op dit standpunt (SwiftShader: geen echte FPS)
+    const info = await p.evaluate(async () => { const g = window.blokGame(), r = g.renderer.info; let n = 0; const t0 = performance.now(); await new Promise(res => { const f = () => { n++; if (performance.now() - t0 < 3000) requestAnimationFrame(f); else res(); }; requestAnimationFrame(f); });
+      return { tekenopdrachten: r.render.calls, driehoeken: r.render.triangles, geometrieen: r.memory.geometries, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null, wachtrij: g.queue.length, fpsSwiftShader: +(n / ((performance.now() - t0) / 1000)).toFixed(1) }; });
+    console.log(name, 'ok', JSON.stringify(info));
   }
   console.log('fouten:', errs.length ? errs.join(' | ') : 'geen');
   await b.close();
