@@ -1480,7 +1480,7 @@ export function generateTile(tx, tz) {
     fitLandmark: (b) => { let f = lmFit.get(b.id); if (f === undefined) { let lo = 1e9, hi = -1e9; for (const [x, z] of [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]]) { const hh = G + natural(x, z); lo = Math.min(lo, hh); hi = Math.max(hi, hh); } f = Math.round(Math.max(lo, Math.min(hi, G + natural((b.x0 + b.x1) / 2, b.z1 + 3)))); lmFit.set(b.id, f); } return f; },
     noTree: (x, z) => { if (roadNear(x, z, 12) || nearLift(x, z, 6) || depotNear(DEPOTS, x, z) || depotNear(DEPOTS, x + 3, z) || depotNear(DEPOTS, x - 3, z) || depotNear(DEPOTS, x, z + 3) || depotNear(DEPOTS, x, z - 3)) return true; for (const L of lines) if (!L.metro && !L.tram && L.near(x, z, 12)) return true; return false; },
   };
-  const cols = new Array(T * T);
+  const cols = new Array(T * T), gnd = new Int16Array(T * T);
   const col = new Uint8Array(3200);
   const trees = [];
   let lo = 1e9, hi = 0;
@@ -1495,6 +1495,7 @@ export function generateTile(tx, tz) {
     cols[z * T + x] = col.slice(0, top + 1);
     let ground = Math.round(G + Math.min(hgt[i0], hgt[i0 + 1], hgt[i0 - 1], hgt[i0 + N], hgt[i0 - N]));
     for (let y = 1; y < Math.min(ground, top); y++) if (col[y] === 0 || col[y] === B.WATER) { ground = y; break; }
+    gnd[z * T + x] = Math.min(top, Math.round(G + hgt[i0])); // maaiveld (niet de kelder of metro eronder)
     if (ground < lo) lo = ground;
     if (top > hi) hi = top;
     if (treeKind) trees.push(x, z, top, treeKind);
@@ -1516,7 +1517,8 @@ export function generateTile(tx, tz) {
     else if (k === 8) placeJungle(x, z, gy, 14 + Math.floor(r * 10), set);
     else if (k === 9) placePalm(x, z, gy, 7 + Math.floor(r * 4), set);
   }
-  return { vox, H, y0: Y0, edge, ground: G, paths: tilePaths(X0, Z0, lines), tunnels: tileTunnels(X0, Z0, lines) };
+  for (let i = 0; i < T * T; i++) gnd[i] -= Y0; // zelfde y-basis als vox (voor de verre LOD: echte grond)
+  return { vox, H, y0: Y0, edge, ground: G, gnd, paths: tilePaths(X0, Z0, lines), tunnels: tileTunnels(X0, Z0, lines) };
 }
 
 // ---------- paden: sporen (getekend), wegen (auto's, bussen), stoepen, scheepvaart, luchthaven ----------

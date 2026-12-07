@@ -1367,13 +1367,19 @@ export function subsetOSM(osm, s, w, n, e) {
 }
 
 // eenvoudige versie per tegel (verre gebouwen + minikaart): per vak van 8 m de hoogte en kleur
-export function computeLod(vox, T, H) {
+// gnd (optioneel, TERRANOVA 18.2): echte grondhoogte per kolom (T × T, zelfde y-basis als vox) van een zelfgegenereerde
+// wereld. Dan is g de echte grond (laagste kolom van het vak) en b = 1 voor een vak met een gebouw (niet: boomkruin).
+// Zonder gnd werd de grond geschat als het eerste vijfde van de daken: onder een brede toren is dat het dak zelf, en
+// het gladde verre oppervlak werd daar een spitse 'tent' van tientallen meters (zie docs/terranova-greenisland-18.2.md).
+const LEAF = new Set([14, 56, 69]);
+export function computeLod(vox, T, H, gnd) {
   const c8 = 8, n = T / c8;
   // h = hoogste punt (gebouwen), g = grondhoogte (laagste vijfde van de kolommen: straten, pleinen, tuinen)
   const h = new Int16Array(n * n), g = new Int16Array(n * n), c = new Uint8Array(n * n * 3), gc = new Uint8Array(n * n * 3);
+  const b = gnd ? new Uint8Array(n * n) : null;
   const tops = new Int16Array(c8 * c8), topB = new Uint8Array(c8 * c8);
   for (let cz = 0; cz < n; cz++) for (let cx = 0; cx < n; cx++) {
-    let best = 0, bestB = 0, sumY = 0, cnt = 0;
+    let best = 0, bestB = 0, sumY = 0, cnt = 0, gmin = 1e9;
     for (let z = cz * c8; z < cz * c8 + c8; z++) for (let x = cx * c8; x < cx * c8 + c8; x++) {
       const base = (z * T + x) * H;
       let y = H - 1;
@@ -1381,18 +1387,28 @@ export function computeLod(vox, T, H) {
       tops[cnt] = y; topB[cnt] = vox[base + y];
       sumY += y; cnt++;
       if (y > best) { best = y; bestB = vox[base + y]; }
+      if (gnd) gmin = Math.min(gmin, gnd[z * T + x]);
     }
     const i = cz * n + cx;
     const avg = sumY / cnt;
-    h[i] = Math.round(best - avg > 30 ? avg + (best - avg) * 0.5 : best);
-    // grond: de kolom op het eerste vijfde van de gesorteerde hoogtes
-    let k = 0; const order = Array.from(tops.keys()).sort((a, b) => tops[a] - tops[b]); k = order[Math.floor(cnt * 0.2)];
-    g[i] = tops[k];
+    const order = Array.from(tops.keys()).sort((a, b) => tops[a] - tops[b]);
+    let k = order[Math.floor(cnt * 0.2)];
+    if (gnd) {
+      // echte grond; gebouwhoogte = het dak dat minstens 30 % van het vak bedekt (geen losse antenne of schoorsteen)
+      g[i] = Math.max(0, Math.min(gmin, tops[k]));
+      const kr = order[Math.floor(cnt * 0.7)], roof = tops[kr];
+      if (roof - g[i] > 5 && !LEAF.has(topB[kr])) { h[i] = roof; bestB = topB[kr]; b[i] = 1; } else h[i] = Math.round(best - avg > 30 ? avg + (best - avg) * 0.5 : best);
+      // grondkleur: de laagste kolom (straat, plein of gras), niet een dak
+      k = order[0];
+    } else {
+      h[i] = Math.round(best - avg > 30 ? avg + (best - avg) * 0.5 : best);
+      g[i] = tops[k];
+    }
     const col = BLOCKS[bestB] ? BLOCKS[bestB].color : [90, 90, 90], gcol = BLOCKS[topB[k]] ? BLOCKS[topB[k]].color : [90, 110, 80];
     c[i * 3] = col[0]; c[i * 3 + 1] = col[1]; c[i * 3 + 2] = col[2];
     gc[i * 3] = gcol[0]; gc[i * 3 + 1] = gcol[1]; gc[i * 3 + 2] = gcol[2];
   }
-  return { n, h, c, g, gc };
+  return b ? { n, h, c, g, gc, b } : { n, h, c, g, gc };
 }
 
 // kant-en-klare tegel (voorbereid bestand): 'BT1' + H + json(paden) + RLE

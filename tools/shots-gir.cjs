@@ -1,9 +1,10 @@
 // 18.1: voor/na-screenshots Greenisland Mega Revolution. Gebruik: node tools/shots-gir.cjs <root> <uitmap> [wacht-ms]
+// Optioneel: [views.json] = [[naam, x, y, z, yaw, pitch], ...] en SHOT_SETTINGS (json) voor de instellingen.
 // Serveert <root> rechtstreeks van schijf via page.route (geen aparte server nodig). SwiftShader = software-rendering.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const THREE_PATH = path.join(__dirname, '../node_modules/three/build/three.module.js');
-const [root, out, wait] = process.argv.slice(2);
+const [root, out, wait, viewsFile] = process.argv.slice(2);
 const PI = Math.PI;
 const VIEWS = [
   ['01-gc-perron', 130500, 69.6, 27440, PI, -0.08],
@@ -15,6 +16,8 @@ const VIEWS = [
   ['07-promenade-marina', 136500, 45, 29950, PI, -0.3],
   ['08-baaihotels', 136400, 120, 29500, 2.5, -0.22],
 ];
+if (viewsFile) VIEWS.splice(0, VIEWS.length, ...JSON.parse(fs.readFileSync(viewsFile, 'utf8')));
+const SETTINGS = process.env.SHOT_SETTINGS ? JSON.parse(process.env.SHOT_SETTINGS) : { view: 160, lod: 1200, hour: 13, quality: 'normal', weather: 'clear', weatherSet: true };
 const TYPES = { js: 'application/javascript', mjs: 'application/javascript', html: 'text/html', css: 'text/css', json: 'application/json', png: 'image/png', svg: 'image/svg+xml', wasm: 'application/wasm' };
 (async () => {
   fs.mkdirSync(out, { recursive: true });
@@ -30,7 +33,7 @@ const TYPES = { js: 'application/javascript', mjs: 'application/javascript', htm
     r.fulfill({ body: fs.readFileSync(fp), contentType: TYPES[fp.split('.').pop()] || 'application/octet-stream' });
   });
   await p.goto('http://site.local/#debug');
-  await p.evaluate(() => localStorage.setItem('blokstad-settings', JSON.stringify({ view: 160, lod: 1200, hour: 13, quality: 'normal', weather: 'clear', weatherSet: true })));
+  await p.evaluate((S) => localStorage.setItem('blokstad-settings', JSON.stringify(S)), SETTINGS);
   await p.reload();
   await p.click('[data-mode="fantasy"]'); await p.click('#btn-gi-play');
   await p.waitForFunction(() => { const g = window.blokGame && window.blokGame(); return g && g.tiled && g.world.tileAt(g.player.pos.x, g.player.pos.z); }, null, { timeout: 180000 });
