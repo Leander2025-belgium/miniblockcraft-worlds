@@ -152,7 +152,27 @@ De promenade (palmen, lantaarns), de jachthaven met steigers en boten, en de str
 
 ## 10. Prestaties
 
-PERF_PLACEHOLDER
+Gemeten met `tools/shots-gir.cjs`: headless Chromium met **SwiftShader**, profiel Laag (kijkafstand 96, verre gebouwen 800 m),
+na 150 s laden. Vóór = `main` (c6beaaf), na = deze branch. **De FPS hieronder is software-rendering en zegt niets over
+echte hardware**; op 4 van de 5 standpunten was de 3D-wachtrij nog niet leeg, dus de aantallen zijn een momentopname.
+
+| Standpunt | Tekenopdrachten vóór → na | Driehoeken vóór → na |
+|---|---|---|
+| 01 benchmark (x 132100, z 26907, 110 m, west) | 425 → 550 | 668k → 809k |
+| 02 boulevard (straatniveau) | 460 → 393 | 1134k → 801k |
+| 03 Grand Mall | 404 → 389 | 1277k → 891k |
+| 04 strandhotels | 957 → 939 | 644k → 631k |
+| 05 centrum vanuit de lucht | 432 → 650 | 1232k → 1069k |
+
+- JS-geheugen (na het laden van alle standpunten): 225 MB → 304 MB (meer gebouwen, bewoners, plannen in de cache).
+- Op de benchmarkpositie zijn er meer tekenopdrachten (+29 %) en driehoeken (+21 %): de skyline is nu echt getekend,
+  waar vroeger een vlak met tenten stond. Op straatniveau zijn er minder driehoeken (de plinten verbergen binnenkanten).
+- Laadtijd, FPS en geheugen op de MacBook moeten **nog op echte hardware gemeten** worden (FPS-meter F3 en de
+  GPU-benchmark in het menu). De wijziging aan de adaptieve resolutie (§9) zou daar het meeste verschil moeten maken.
+- Niet gedaan in deze ronde: samenvoegen van verre daken, instancing van straatmeubilair, interieurs pas laden bij
+  binnengaan.
+
+Schermafdrukken vóór/na op exact dezelfde standpunten: `docs/terranova-greenisland-18-2/voor/` en `…/na/`.
 
 ## 11. Tests
 
