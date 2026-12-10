@@ -1,0 +1,32 @@
+# Builds and tests the engine-independent GenesisCore of METROPOLIS: BEYOND LIMITS on the
+# three desktop toolchains (GCC/Linux, MSVC/Windows, Apple Clang/macOS). The Unreal layer
+# needs an Unreal Engine installation and is not built here.
+name: GenesisCore
+
+on:
+  push:
+    paths:
+      - "metropolis/Source/GenesisCore/**"
+      - "metropolis/Tests/Core/**"
+      - ".github/workflows/genesis-core.yml"
+  pull_request:
+    paths:
+      - "metropolis/Source/GenesisCore/**"
+      - "metropolis/Tests/Core/**"
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure
+        run: cmake -S metropolis/Tests/Core -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure

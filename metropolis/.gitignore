@@ -1,0 +1,16 @@
+# Unreal generated
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+Build/*/
+!Build/README.md
+*.sln
+*.xcworkspace
+.vs/
+.idea/
+# Plugins' generated folders
+Plugins/*/Binaries/
+Plugins/*/Intermediate/
+# Local test builds
+Tests/Core/build*/

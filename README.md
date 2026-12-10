@@ -51,6 +51,9 @@ De naam is veranderd, maar de technische namen van Blokstad blijven bewust dezel
   - [`docs/megatower.md`](docs/megatower.md).
   - [`docs/rendering-v9.md`](docs/rendering-v9.md): de vroegere README over de renderpatch (geschiedenis).
 
+## METROPOLIS: BEYOND LIMITS (Unreal Engine 5)
+Naast de browsergame staat in [`metropolis/`](metropolis/README.md) een apart Unreal Engine 5-project (Project Genesis) op GreenIsland, met een geteste simulatiekern en een Unreal-laag die nog gecompileerd moet worden. Zie [`metropolis/README.md`](metropolis/README.md).
+
 ## Huisstijl
 - **Logo's** in `assets/brand/`:
   - `terranova-logo.svg`: hoofdmenu, donkere achtergrond.
