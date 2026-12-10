@@ -182,7 +182,7 @@ void UGenesisWorldSubsystem::ApplyAtmosphere()
 		}
 		if (USoundBase* Loop = S->RainLoopSound.LoadSynchronous())
 		{
-			RainAudio = UGameplayStatics::SpawnSound2D(World, Loop, 0.f, 1.f, 0.f, nullptr, true, false);
+			RainAudio = UGameplayStatics::SpawnSound2D(World, Loop, 0.001f, 1.f, 0.f, nullptr, true, false);
 		}
 	}
 	const float Intensity = float(FMath::Clamp(W.PrecipitationMmH / 10.0, 0.0, 1.0));

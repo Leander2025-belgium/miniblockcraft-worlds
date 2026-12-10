@@ -15,7 +15,8 @@
 #include "InputActionValue.h"
 #include "Sound/SoundBase.h"
 
-AGenesisVehiclePawn::AGenesisVehiclePawn()
+AGenesisVehiclePawn::AGenesisVehiclePawn(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
 {
 	PrimaryActorTick.bCanEverTick = true;
 
@@ -46,12 +47,13 @@ AGenesisVehiclePawn::AGenesisVehiclePawn()
 		L->SetupAttachment(GetMesh());
 		L->SetRelativeLocation(FVector(220.f, Side * 70.f, 70.f));
 		L->SetRelativeRotation(FRotator(-4.f, 0.f, 0.f));
-		L->SetIntensityUnits(ELightUnits::Candelas);
-		L->SetIntensity(25000.f);
-		L->SetAttenuationRadius(6000.f);
-		L->SetInnerConeAngle(12.f);
-		L->SetOuterConeAngle(34.f);
-		L->SetLightColor(FLinearColor(1.f, 0.96f, 0.9f));
+		// Constructor: assign properties directly (setters expect a registered component).
+		L->IntensityUnits = ELightUnits::Candelas;
+		L->Intensity = 25000.f;
+		L->AttenuationRadius = 6000.f;
+		L->InnerConeAngle = 12.f;
+		L->OuterConeAngle = 34.f;
+		L->LightColor = FColor(255, 245, 230);
 		L->SetVisibility(false);
 		return L;
 	};
@@ -62,11 +64,11 @@ AGenesisVehiclePawn::AGenesisVehiclePawn()
 		UPointLightComponent* L = CreateDefaultSubobject<UPointLightComponent>(Name);
 		L->SetupAttachment(GetMesh());
 		L->SetRelativeLocation(FVector(-225.f, Side * 65.f, 85.f));
-		L->SetIntensityUnits(ELightUnits::Candelas);
-		L->SetIntensity(30.f);
-		L->SetAttenuationRadius(300.f);
-		L->SetLightColor(FLinearColor(1.f, 0.02f, 0.01f));
-		L->SetCastShadows(false);
+		L->IntensityUnits = ELightUnits::Candelas;
+		L->Intensity = 30.f;
+		L->AttenuationRadius = 300.f;
+		L->LightColor = FColor(255, 6, 3);
+		L->CastShadows = false;
 		L->SetVisibility(false);
 		return L;
 	};

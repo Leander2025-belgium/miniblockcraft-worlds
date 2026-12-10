@@ -37,7 +37,7 @@ class METROPOLISGAME_API AGenesisVehiclePawn : public AWheeledVehiclePawn
 	GENERATED_BODY()
 
 public:
-	AGenesisVehiclePawn();
+	AGenesisVehiclePawn(const FObjectInitializer& ObjectInitializer);
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;

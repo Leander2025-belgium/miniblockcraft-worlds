@@ -77,7 +77,7 @@ void AGenesisDistrictBuilder::BuildDistrict()
 		if (!C)
 		{
 			FActorSpawnParameters P;
-			P.Name = MakeUniqueObjectName(GetWorld(), AGenesisDistrictChunk::StaticClass(), *FString::Printf(TEXT("DistrictChunk_%d_%d"), I, J));
+			P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 			const FVector Center = GenesisConv::DistrictToWorld((I + 0.5) * ChunkSizeM, (J + 0.5) * ChunkSizeM, 0.0, Origin);
 			C = GetWorld()->SpawnActor<AGenesisDistrictChunk>(Center, FRotator::ZeroRotator, P);
 #if WITH_EDITOR
