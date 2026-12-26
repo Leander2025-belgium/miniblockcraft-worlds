@@ -98,6 +98,9 @@ TEST_CASE(Vehicles_FleetIsValidAndFictional)
 	EXPECT_TRUE(Classes.size() == size_t(VehicleClass::Count));
 	EXPECT_TRUE(FindVehicle("vehicle.zenvo_gt") != nullptr);
 	EXPECT_TRUE(FindVehicle("vehicle.bestaat_niet") == nullptr);
+	// The short form is what the Unreal component's SpecId holds by default.
+	EXPECT_TRUE(FindVehicle("zenvo_city") == FindVehicle("vehicle.zenvo_city") && FindVehicle("zenvo_city") != nullptr);
+	EXPECT_TRUE(FindVehicle("city") == nullptr && FindVehicle("") == nullptr && FindVehicle("vehicle.") == nullptr);
 }
 
 TEST_CASE(Vehicles_AccelerationAndTopSpeedArePlausible)

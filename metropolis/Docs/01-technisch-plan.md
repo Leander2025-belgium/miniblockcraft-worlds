@@ -4,17 +4,19 @@
 
 ```
 metropolis/
-├─ Metropolis.uproject           UE 5.7-project (Windows + macOS), plugins: EnhancedInput, ChaosVehicles, Niagara, Water
+├─ SETUP-/BUILD-/START-GAME-*    setup, build en start voor Windows (.ps1/.bat) en macOS (.sh/.command)
+├─ Metropolis.uproject           UE 5.7-project (Windows + macOS), plugins: EnhancedInput, ChaosVehicles, Niagara, Water, ProceduralMeshComponent, PythonScriptPlugin, EditorScriptingUtilities
 ├─ Config/                       renderer (Lumen, Nanite, VSM, DX12 SM6 + SM5-fallback, Metal), input, autosave, projectinstellingen
 ├─ Source/
 │  ├─ GenesisCore/               motorvrije simulatiekern (C++20, alleen std) — ook als UE-module
-│  │  ├─ Public/Genesis/*.h      WorldClock, Weather, TrafficSignal, Transit, Population, Economy, SaveArchive, GraphicsProfiles, District
+│  │  ├─ Public/Genesis/*.h      WorldClock, Weather, TrafficSignal, Transit, Population, Economy, SaveArchive, GraphicsProfiles, District,
+│  │  │                          Architecture, Interior, Traffic, VehicleSystems, Gameplay, StationLayout, CityRuntime
 │  │  └─ Private/*.cpp
-│  └─ MetropolisGame/            Unreal-laag: subsystems, speler, voertuigen, interactie, UI, wijkbouwer
-├─ Tests/Core/                   standalone CMake-build + 19 testgevallen
+│  └─ MetropolisGame/            Unreal-laag: subsystems (wereld, stad, grafisch, invoer), speler, voertuigen, gebouwen, station, verkeer, telefoon, HUD
+├─ Tests/Core/                   standalone CMake-build + 55 testgevallen
 ├─ Content/Genesis/              assets (Git LFS), per soort: Maps, Materials, Vehicles, Characters, Audio, Interiors, Environment
 ├─ Docs/                         plan, omgevingscontrole, licentieregister, handmatige stappen
-└─ Tools/                        run-core-tests.sh, backup.sh
+└─ Tools/                        kerntests, broncodecontrole, assets/ (CC0-downloader), Editor/ (Unreal Python), scripts/ (helpers + scripttests), backup
 ```
 
 **Waarom een motorvrije kern?** Simulatie (weer, dienstregeling, verkeerslichten, economie, opslag) wordt los van rendering getest, deterministisch per seed, en draait ook op een server of in tools. De Unreal-laag is dun: die leest de toestand uit en zet die om naar licht, materialen, actoren en invoer.
@@ -32,19 +34,19 @@ metropolis/
 | **0 Fundament** | Omgevingscontrole, projectstructuur, LFS, back-ups, CI | **klaar** |
 | **1 Kernsystemen** | Tijd en zon, weer, verkeerslichten, OV en dienstregeling, NPC-dagritme met simulatie-LOD, economie, opslagformaat, grafische profielen, wijkindeling | **klaar en getest** (19 testgevallen, 136 controles) |
 | **1b Unreal-laag** | Wereld-subsystem (zon, maan, mist, MPC, neerslag, bliksem/donder), grafische profielen, opslag, speler, voertuig, deuren, lift, oppakken, menu, HUD, wijkbouwer | **geschreven, niet gecompileerd** |
-| **2 Eerste build** | UE 5.7 op Windows/Mac: compileren, fouten oplossen, kaart `Munkbay_Centraal` met World Partition, zon, SkyAtmosphere, VolumetricCloud, ExponentialHeightFog, PostProcess; wijk laten bouwen; speler-, auto- en vrachtwagen-Blueprints | volgende stap |
-| **3 Eerste speelbare versie** | 3 auto's (Fab/Epic-content), 1 toegankelijk gebouw met interieur (stationshal), voetgangers (Mass/ZoneGraph met `Population`), basisverkeer (ZoneGraph-lanes en `TrafficSignal`), weermaterialen (nat, plassen, sneeuw) | gepland |
-| **4 Munkbay Centraal** | Station: +1 met 30 sporen, 0 met 10 tramsporen en 15 busperrons, −1 met 10 metroperrons; roltrappen, liften, vertrekborden (`Timetable::NextDepartures`), spoorvoertuigen op splines (`GetTripPosition`), in- en uitstappen | gepland |
-| **5 Leven in de stad** | NPC's in en uit gebouwen, OV-gebruik, reacties op weer en gebeurtenissen, parkeerplaatsen, files | gepland |
-| **6 Gameplay** | Beroepen, missies, aankopen van auto's en woningen, garages, bedrijven, winkels, restaurants, hotels, smartphone, navigatie, wereldkaart, politie en hulpdiensten, achtervolgingen | gepland |
-| **7 Uitbreiding van GreenIsland** | Snelwegen, spoor, havens, luchthaven, dorpen, bergen, bossen (PCG + landschapsstreaming) | gepland |
-| **8 Voertuigen** | Motoren, fietsen, bussen, trams, metro's, treinen, boten, jachten, helikopters, vliegtuigen | gepland |
+| **2 Levende stad (kern)** | Procedurele architectuur, interieurs, verkeer met files en omrijden, voertuigsystemen, gameplay (geld, banen, missies, politie, telefoon, GPS, kaart), Munkbay Centraal in 3D met roltrappen, liften, borden en instapbare voertuigen, `CityRuntime` | **klaar en getest** (55 testgevallen) |
+| **2b Unreal-laag voor de levende stad** | Stads-subsystem, verkeersactor, gebouwactor, stationactor, voertuigsystemen, telefoon, HUD, wijkbouwer-knop; setupscripts, editorautomatisering, assetdownloader | **geschreven, niet gecompileerd**; scripts en tooling getest zonder engine |
+| **3 Eerste build** | UE 5.7 op Windows/Mac: compileren, fouten oplossen, editorscript draaien, HLOD's bouwen, eerste speltest en meting | **volgende stap**, vraagt een machine met Unreal Engine |
+| **4 Assets** | Voertuig- en personagemeshes, animatie (Mass Crowd), gevelmaterialen met de CC0-texturen, verkeerslichten, geluid (gelicentieerd) | gepland |
+| **5 Uitbreiding van GreenIsland** | Snelwegen, spoor, havens, luchthaven, dorpen, bergen, bossen (PCG + landschapsstreaming); meer stations in 3D | gepland |
+| **6 Voertuigen** | Motoren, fietsen, boten, jachten, helikopters, vliegtuigen; OV-voertuigen als bestuurbare Chaos-voertuigen | gepland |
 
 Elke fase wordt afgesloten met: compileren, de kerntests (CI op Linux, Windows en macOS), een speltest in de editor, een `stat unit`/Insights-meting op vaste camerastandpunten, en een rapport met wat werkt en wat niet.
 
 ## Prestaties (wat al in de opzet zit)
 - **Streaming**: World Partition met ruimtelijk geladen chunk-actoren van 400 m (`AGenesisDistrictChunk`), HLOD per cel.
-- **Instancing**: één HISM per meshtype per chunk (gebouwen, wegen, stoepen).
+- **Instancing**: één HISM per meshtype per chunk (wegen, stoepen); verkeer en voetgangers als één instanced laag per soort, bijgewerkt met batch-transforms; voertuigen buiten 600 m worden ingeklapt.
+- **Gebouwen**: elk gebouw een eigen actor (World Partition streamt ze per cel) met een detail- en een verre mesh; het detail wisselt op 250 m.
 - **NPC-simulatie-LOD**: `Population` met vier niveaus (vol, gereduceerd, menigte, abstract), hysterese en vaste budgetten (standaard maximaal 60 volledig en 300 gereduceerd gesimuleerde NPC's).
 - **Dynamische resolutie**: richtwaarde 16,67 ms (60 FPS) per profiel. Filmisch rendert op vaste resolutie.
 - **Fallbacks per platform**: Nanite, VSM, Lumen en hardware-raytracing worden per GPU gedetecteerd. Ontbrekende functies vallen terug op LOD-meshes, CSM, SSGI/SSR en software-Lumen.

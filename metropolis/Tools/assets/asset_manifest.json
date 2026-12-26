@@ -1,0 +1,22 @@
+{
+  "comment": "CC0 assets downloaded on the developer's machine by Tools/assets/fetch_assets.py. Each slot is resolved once (by query, or by a pinned id) and then locked in Docs/assets-lock.json with URL, checksum, authors and licence, so later runs fetch exactly the same files. Only CC0 providers are allowed here; anything else goes through Docs/02-licentieregister.md by hand.",
+  "allowed_licences": ["CC0-1.0"],
+  "slots": [
+    {"slot": "road_asphalt",      "provider": "polyhaven", "type": "textures", "query": {"categories": "asphalt"},  "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Road",      "use": "rijbanen"},
+    {"slot": "sidewalk_paving",   "provider": "polyhaven", "type": "textures", "query": {"categories": "floor"},    "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Sidewalk",  "use": "stoepen en pleinen"},
+    {"slot": "facade_plaster",    "provider": "polyhaven", "type": "textures", "query": {"categories": "plaster-concrete"}, "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Facade", "use": "stucgevels (Mediterraan, Art Deco)"},
+    {"slot": "facade_brick",      "provider": "polyhaven", "type": "textures", "query": {"categories": "brick"},    "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Facade",    "use": "historische kern"},
+    {"slot": "facade_concrete",   "provider": "ambientcg", "type": "Material", "query": {"q": "concrete"},          "attribute": "2K-JPG",                                     "target": "Textures/Facade",    "use": "modernistische en brutalistische gevels"},
+    {"slot": "roof_tiles",        "provider": "polyhaven", "type": "textures", "query": {"categories": "roofing"},  "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Roof",      "use": "pannendaken"},
+    {"slot": "floor_wood",        "provider": "polyhaven", "type": "textures", "query": {"categories": "wood"},     "resolution": "2k", "maps": ["Diffuse", "nor_gl", "Rough"], "target": "Textures/Interior",  "use": "vloeren in woningen en hotels"},
+    {"slot": "floor_tiles",       "provider": "ambientcg", "type": "Material", "query": {"q": "tiles"},             "attribute": "2K-JPG",                                     "target": "Textures/Interior",  "use": "badkamers, keukens, stationshal"},
+    {"slot": "beach_sand",        "provider": "ambientcg", "type": "Material", "query": {"q": "sand"},              "attribute": "2K-JPG",                                     "target": "Textures/Terrain",   "use": "strand"},
+    {"slot": "park_grass",        "provider": "ambientcg", "type": "Material", "query": {"q": "grass"},             "attribute": "2K-JPG",                                     "target": "Textures/Terrain",   "use": "parken"},
+    {"slot": "metal_rail",        "provider": "ambientcg", "type": "Material", "query": {"q": "metal"},             "attribute": "2K-JPG",                                     "target": "Textures/Station",   "use": "rails, leuningen"},
+    {"slot": "furniture_sofa",    "provider": "polyhaven", "type": "models",   "query": {"categories": "furniture/seating"}, "resolution": "2k", "format": "gltf",        "target": "Models/Furniture",   "use": "banken (FurnitureKind Sofa)"},
+    {"slot": "furniture_table",   "provider": "polyhaven", "type": "models",   "query": {"categories": "furniture/table"},   "resolution": "2k", "format": "gltf",        "target": "Models/Furniture",   "use": "tafels (DiningSet, CoffeeTable)"},
+    {"slot": "furniture_shelf",   "provider": "polyhaven", "type": "models",   "query": {"categories": "furniture/shelf"},   "resolution": "2k", "format": "gltf",        "target": "Models/Furniture",   "use": "kasten (Shelf, DisplayShelf)"},
+    {"slot": "props_plant",       "provider": "polyhaven", "type": "models",   "query": {"categories": "nature/plant"},      "resolution": "2k", "format": "gltf",        "target": "Models/Props",       "use": "kamerplanten (Plant)"},
+    {"slot": "sky_hdri",          "provider": "polyhaven", "type": "hdris",    "query": {"categories": "outdoor"},  "resolution": "2k", "format": "hdr",                       "target": "HDRI",               "use": "reflectie-opname / referentie (de lucht zelf is SkyAtmosphere)"}
+  ]
+}

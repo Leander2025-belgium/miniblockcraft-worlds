@@ -2,7 +2,9 @@
 
 #include "GenesisTypes.h"
 #include "HAL/IConsoleManager.h"
+#include "Misc/CommandLine.h"
 #include "Misc/ConfigCacheIni.h"
+#include "Misc/Parse.h"
 #include "RHI.h"
 #include "RenderUtils.h"
 
@@ -14,6 +16,21 @@ void UGenesisGraphicsSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
 	Super::Initialize(Collection);
 	DetectCapabilities();
+	// -GenesisProfile=Hoog (from START-GAME-*): applies for this session only, the saved choice stays.
+	FString FromCommandLine;
+	if (FParse::Value(FCommandLine::Get(), TEXT("GenesisProfile="), FromCommandLine))
+	{
+		static const TCHAR* Names[] = {TEXT("Laag"), TEXT("Gemiddeld"), TEXT("Hoog"), TEXT("Ultra"), TEXT("Filmisch")};
+		for (int32 I = 0; I < 5; ++I)
+		{
+			if (FromCommandLine.Equals(Names[I], ESearchCase::IgnoreCase))
+			{
+				ApplyQuality(EGenesisQuality(I), false);
+				return;
+			}
+		}
+		UE_LOG(LogGenesisGraphics, Warning, TEXT("Onbekend profiel '%s' (Laag, Gemiddeld, Hoog, Ultra, Filmisch)"), *FromCommandLine);
+	}
 	int32 Stored = -1;
 	if (GConfig && GConfig->GetInt(GenesisSection, TEXT("QualityTier"), Stored, GGameUserSettingsIni) && Stored >= 0 && Stored <= 4)
 	{

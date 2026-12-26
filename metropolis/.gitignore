@@ -14,3 +14,5 @@ Plugins/*/Binaries/
 Plugins/*/Intermediate/
 # Local test builds
 Tests/Core/build*/
+AssetSource/
+__pycache__/

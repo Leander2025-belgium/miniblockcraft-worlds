@@ -37,8 +37,8 @@ void UGenesisVehicleSystemsComponent::BeginPlay()
 	const genesis::VehicleSpec* Found = genesis::FindVehicle(GenesisConv::ToStd(SpecId.ToString()));
 	if (!Found)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("Unknown vehicle spec %s, using zenvo_city"), *SpecId.ToString());
-		Found = genesis::FindVehicle("zenvo_city");
+		UE_LOG(LogTemp, Warning, TEXT("Unknown vehicle spec %s, using %s"), *SpecId.ToString(), UTF8_TO_TCHAR(genesis::StandardFleet().front().Id.c_str()));
+		Found = &genesis::StandardFleet().front(); // never null: the built-in fleet is not empty (tested)
 	}
 	Spec = *Found;
 	Engine = MakeUnique<genesis::Drivetrain>(Spec);

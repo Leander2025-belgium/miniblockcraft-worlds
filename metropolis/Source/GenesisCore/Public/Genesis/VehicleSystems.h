@@ -53,7 +53,7 @@ struct VehicleSpec
 
 // The built-in fleet (fictional makes and models).
 const std::vector<VehicleSpec>& StandardFleet();
-const VehicleSpec* FindVehicle(const std::string& Id);
+const VehicleSpec* FindVehicle(const std::string& Id); // "vehicle.zenvo_city" or "zenvo_city"; nullptr if unknown
 std::string ValidateSpec(const VehicleSpec& S);
 
 // Engine torque (Nm) at the given rpm and throttle 0..1.

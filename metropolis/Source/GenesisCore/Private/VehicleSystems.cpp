@@ -120,8 +120,9 @@ const std::vector<VehicleSpec>& StandardFleet()
 
 const VehicleSpec* FindVehicle(const std::string& Id)
 {
+	// Accepts the full id ("vehicle.zenvo_city") and the short form an editor user types ("zenvo_city").
 	for (const VehicleSpec& S : StandardFleet())
-		if (S.Id == Id) return &S;
+		if (S.Id == Id || (S.Id.size() == Id.size() + 8 && S.Id.compare(0, 8, "vehicle.") == 0 && S.Id.compare(8, std::string::npos, Id) == 0)) return &S;
 	return nullptr;
 }
 
