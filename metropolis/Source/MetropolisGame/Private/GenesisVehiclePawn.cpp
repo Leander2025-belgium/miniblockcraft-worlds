@@ -1,5 +1,7 @@
 #include "GenesisVehiclePawn.h"
 
+#include "GenesisVehicleSystemsComponent.h"
+
 #include "ChaosWheeledVehicleMovementComponent.h"
 #include "GenesisCharacter.h"
 #include "GenesisInputSubsystem.h"
@@ -76,6 +78,7 @@ AGenesisVehiclePawn::AGenesisVehiclePawn(const FObjectInitializer& ObjectInitial
 	BrakeLightRight = MakeBrakeLight(TEXT("BrakeLightRight"), 1.f);
 
 	EngineAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("EngineAudio"));
+	Systems = CreateDefaultSubobject<UGenesisVehicleSystemsComponent>(TEXT("VehicleSystems"));
 	EngineAudio->SetupAttachment(GetMesh());
 	EngineAudio->bAutoActivate = false;
 }
@@ -89,10 +92,6 @@ void AGenesisVehiclePawn::BeginPlay()
 {
 	Super::BeginPlay();
 	InteriorCamera->SetRelativeLocation(DriverEyeOffset);
-	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos())
-	{
-		BaseMaxTorque = Chaos->EngineSetup.MaxTorque;
-	}
 	GetMesh()->SetNotifyRigidBodyCollision(true);
 	GetMesh()->OnComponentHit.AddDynamic(this, &AGenesisVehiclePawn::OnVehicleHit);
 	if (EngineSound)
@@ -121,7 +120,16 @@ void AGenesisVehiclePawn::SetupPlayerInputComponent(UInputComponent* PlayerInput
 	Input->BindAction(Actions->ToggleView, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnToggleView);
 	Input->BindAction(Actions->EnterExit, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnEnterExit);
 	Input->BindAction(Actions->Headlights, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnHeadlights);
+	Input->BindAction(Actions->HighBeam, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnHighBeam);
+	Input->BindAction(Actions->IndicatorLeft, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnIndicatorLeft);
+	Input->BindAction(Actions->IndicatorRight, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnIndicatorRight);
+	Input->BindAction(Actions->Hazards, ETriggerEvent::Started, this, &AGenesisVehiclePawn::OnHazards);
 }
+
+void AGenesisVehiclePawn::OnHighBeam() { Systems->ToggleHighBeam(); }
+void AGenesisVehiclePawn::OnIndicatorLeft() { Systems->IndicatorLeft(); }
+void AGenesisVehiclePawn::OnIndicatorRight() { Systems->IndicatorRight(); }
+void AGenesisVehiclePawn::OnHazards() { Systems->ToggleHazards(); }
 
 void AGenesisVehiclePawn::OnThrottle(const FInputActionValue& Value)
 {
@@ -137,16 +145,19 @@ void AGenesisVehiclePawn::OnBrake(const FInputActionValue& Value)
 
 void AGenesisVehiclePawn::OnSteer(const FInputActionValue& Value)
 {
-	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos()) Chaos->SetSteeringInput(Value.Get<float>());
+	SteerInput = Value.Get<float>();
+	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos()) Chaos->SetSteeringInput(SteerInput);
 }
 
 void AGenesisVehiclePawn::OnHandbrakeStarted()
 {
+	bHandbrakeHeld = true;
 	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos()) Chaos->SetHandbrakeInput(true);
 }
 
 void AGenesisVehiclePawn::OnHandbrakeCompleted()
 {
+	bHandbrakeHeld = false;
 	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos()) Chaos->SetHandbrakeInput(false);
 }
 
@@ -168,6 +179,7 @@ void AGenesisVehiclePawn::OnToggleView()
 void AGenesisVehiclePawn::OnHeadlights()
 {
 	LightMode = LightMode == EGenesisLightMode::Auto ? EGenesisLightMode::On : LightMode == EGenesisLightMode::On ? EGenesisLightMode::Off : EGenesisLightMode::Auto;
+	Systems->CycleHeadlightMode(); // same Auto -> On -> Off cycle in the GenesisCore light logic
 }
 
 bool AGenesisVehiclePawn::EnterVehicle(AGenesisCharacter* Character)
@@ -247,29 +259,10 @@ float AGenesisVehiclePawn::GetEngineRpm() const
 	return Chaos ? Chaos->GetEngineRotationSpeed() : 0.f;
 }
 
-void AGenesisVehiclePawn::ApplyGrip()
-{
-	const UGenesisWorldSubsystem* WorldSys = GetWorld()->GetSubsystem<UGenesisWorldSubsystem>();
-	UChaosWheeledVehicleMovementComponent* Chaos = GetChaos();
-	if (!WorldSys || !Chaos) return;
-	const float Grip = WorldSys->GetRoadGrip();
-	if (FMath::Abs(Grip - LastGrip) < 0.01f) return; // only when the weather changed noticeably
-	LastGrip = Grip;
-	for (int32 W = 0; W < Chaos->WheelSetups.Num(); ++W)
-	{
-		Chaos->SetWheelFrictionMultiplier(W, Grip);
-	}
-}
-
 void AGenesisVehiclePawn::ApplyLights()
 {
-	bool bHead = LightMode == EGenesisLightMode::On;
-	if (LightMode == EGenesisLightMode::Auto)
-	{
-		const UGenesisWorldSubsystem* WorldSys = GetWorld()->GetSubsystem<UGenesisWorldSubsystem>();
-		bHead = HasDriver() && WorldSys && WorldSys->ShouldUseHeadlights();
-	}
-	const bool bBrake = HasDriver() && BrakeInput > 0.1f;
+	const bool bHead = HasDriver() && Systems->AreHeadlightsOn();
+	const bool bBrake = Systems->AreBrakeLightsOn();
 	HeadlightLeft->SetVisibility(bHead);
 	HeadlightRight->SetVisibility(bHead);
 	BrakeLightLeft->SetVisibility(bBrake);
@@ -282,7 +275,9 @@ void AGenesisVehiclePawn::ApplyLights()
 void AGenesisVehiclePawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-	ApplyGrip();
+	// GenesisCore drives grip, engine torque, governor and lights (see UGenesisVehicleSystemsComponent).
+	Systems->SetInputs(HasDriver() ? ThrottleInput : 0.f, HasDriver() ? BrakeInput : 0.f, SteerInput, bHandbrakeHeld);
+	Condition = Systems->GetCondition();
 	ApplyLights();
 
 	// Free look returns to straight ahead after a moment without mouse input.
@@ -308,12 +303,8 @@ void AGenesisVehiclePawn::OnVehicleHit(UPrimitiveComponent* HitComp, AActor* Oth
 	const float Mass = FMath::Max(1.f, GetMesh()->GetMass());
 	const float DeltaV = float(NormalImpulse.Size()) / Mass; // cm/s
 	if (DeltaV < DamageThreshold) return;
-	Condition = FMath::Max(0.f, Condition - (DeltaV - DamageThreshold) * DamagePerCmPerSecond * 0.01f);
-	if (UChaosWheeledVehicleMovementComponent* Chaos = GetChaos())
-	{
-		// A damaged engine loses power; a wrecked one stops.
-		Chaos->SetMaxEngineTorque(BaseMaxTorque * FMath::Lerp(0.f, 1.f, FMath::Sqrt(Condition)));
-		if (Condition <= 0.f) Chaos->SetThrottleInput(0.f);
-	}
-	GetMesh()->SetScalarParameterValueOnMaterials(TEXT("Damage"), 1.f - Condition);
+	// Zone damage in GenesisCore: impulse direction (into the car) in vehicle space.
+	const FVector Dir = GetActorTransform().InverseTransformVectorNoScale(NormalImpulse.GetSafeNormal());
+	Systems->ApplyImpact(DeltaV / 100.0, Dir.X, Dir.Y);
+	Condition = Systems->GetCondition(); // power, top speed, steering pull and smoke follow from the zones
 }

@@ -1,6 +1,8 @@
 #include "GenesisUI.h"
 
 #include "GenesisCharacter.h"
+#include "GenesisCitySubsystem.h"
+#include "GenesisVehicleSystemsComponent.h"
 #include "GenesisGameSubsystem.h"
 #include "GenesisGraphicsSubsystem.h"
 #include "GenesisPlayerController.h"
@@ -136,7 +138,16 @@ void SGenesisHud::Construct(const FArguments& InArgs)
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Right).VAlign(VAlign_Bottom).Padding(32.f)
 		[
-			SNew(STextBlock).Text(this, &SGenesisHud::GetVehicle).Font(Big).ColorAndOpacity(Ink).ShadowOffset(FVector2D(2, 2)).Visibility(this, &SGenesisHud::GetVehicleVisibility)
+			SNew(SVerticalBox).Visibility(this, &SGenesisHud::GetVehicleVisibility)
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)[ SNew(STextBlock).Text(this, &SGenesisHud::GetVehicle).Font(Big).ColorAndOpacity(Ink).ShadowOffset(FVector2D(2, 2)) ]
+			+ SVerticalBox::Slot().AutoHeight().HAlign(HAlign_Right)[ SNew(STextBlock).Text(this, &SGenesisHud::GetDashboardLine).Font(Small).ColorAndOpacity(Ink).ShadowOffset(FVector2D(1, 1)) ]
+		]
+		+ SOverlay::Slot().HAlign(HAlign_Left).VAlign(VAlign_Top).Padding(24.f)
+		[
+			SNew(SVerticalBox)
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(this, &SGenesisHud::GetCityLine).Font(FCoreStyle::GetDefaultFontStyle("Bold", 15)).ColorAndOpacity(Ink).ShadowOffset(FVector2D(1, 1)) ]
+			+ SVerticalBox::Slot().AutoHeight().Padding(0.f, 6.f)[ SNew(STextBlock).Text(this, &SGenesisHud::GetObjective).Font(Small).ColorAndOpacity(Accent).ShadowOffset(FVector2D(1, 1)) ]
+			+ SVerticalBox::Slot().AutoHeight()[ SNew(STextBlock).Text(this, &SGenesisHud::GetFeed).Font(Small).ColorAndOpacity(Ink).ShadowOffset(FVector2D(1, 1)) ]
 		]
 		+ SOverlay::Slot().HAlign(HAlign_Center).VAlign(VAlign_Center).Padding(0.f, 120.f, 0.f, 0.f)
 		[
@@ -183,6 +194,11 @@ FText SGenesisHud::GetVehicle() const
 	const AGenesisPlayerController* PC = Owner.Get();
 	const AGenesisVehiclePawn* V = PC ? Cast<AGenesisVehiclePawn>(PC->GetPawn()) : nullptr;
 	if (!V) return FText::GetEmpty();
+	if (const UGenesisVehicleSystemsComponent* S = V->GetSystems())
+	{
+		const FGenesisDashboard D = S->GetDashboard();
+		return FText::FromString(FString::Printf(TEXT("%3d km/u   %s   %4d tpm"), D.SpeedKmh, *D.Gear, D.Rpm));
+	}
 	const int32 Gear = V->GetGear();
 	const FString GearText = Gear < 0 ? TEXT("R") : Gear == 0 ? TEXT("N") : FString::FromInt(Gear);
 	return FText::FromString(FString::Printf(TEXT("%3.0f km/u   %s   %4.0f tpm"), V->GetSpeedKmh(), *GearText, V->GetEngineRpm()));
@@ -205,6 +221,58 @@ FText SGenesisHud::GetStatus() const
 {
 	const AGenesisPlayerController* PC = Owner.Get();
 	return PC && !PC->IsMainMenuOpen() ? PC->GetStatusMessage() : FText::GetEmpty();
+}
+
+FText SGenesisHud::GetDashboardLine() const
+{
+	const AGenesisPlayerController* PC = Owner.Get();
+	const AGenesisVehiclePawn* V = PC ? Cast<AGenesisVehiclePawn>(PC->GetPawn()) : nullptr;
+	const UGenesisVehicleSystemsComponent* S = V ? V->GetSystems() : nullptr;
+	if (!S) return FText::GetEmpty();
+	const FGenesisDashboard D = S->GetDashboard();
+	FString Line = FString::Printf(TEXT("%s %3.0f%%  bereik %s  |  %s"), D.bElectric ? TEXT("Accu") : TEXT("Brandstof"), D.Fuel * 100.f, *D.Range, *D.Surface);
+	if (D.bLeft) Line = TEXT("<-  ") + Line;
+	if (D.bRight) Line += TEXT("  ->");
+	if (D.bHeadlights) Line += D.bHighBeam ? TEXT("  [grootlicht]") : TEXT("  [licht]");
+	if (D.bFog) Line += TEXT("  [mist]");
+	if (D.bCheckEngine) Line += TEXT("  [motorstoring]");
+	if (D.bLowFuel) Line += TEXT("  [tanken]");
+	return FText::FromString(Line);
+}
+
+FText SGenesisHud::GetCityLine() const
+{
+	const AGenesisPlayerController* PC = Owner.Get();
+	const UGenesisCitySubsystem* C = PC && PC->GetWorld() ? PC->GetWorld()->GetSubsystem<UGenesisCitySubsystem>() : nullptr;
+	if (!C || !C->IsReady()) return FText::GetEmpty();
+	FString Line = C->GetLocationText().ToString();
+	const int32 Stars = C->GetWantedStars();
+	if (Stars > 0)
+	{
+		Line += TEXT("   ");
+		for (int32 I = 0; I < 5; ++I) Line += I < Stars ? TEXT("*") : TEXT("-");
+	}
+	return FText::FromString(Line);
+}
+
+FText SGenesisHud::GetObjective() const
+{
+	const AGenesisPlayerController* PC = Owner.Get();
+	const UGenesisCitySubsystem* C = PC && PC->GetWorld() ? PC->GetWorld()->GetSubsystem<UGenesisCitySubsystem>() : nullptr;
+	if (!C) return FText::GetEmpty();
+	const FText O = C->GetObjectiveText(), G = C->GetGpsInstruction();
+	if (O.IsEmpty()) return G;
+	return G.IsEmpty() ? O : FText::FromString(O.ToString() + TEXT("\n") + G.ToString());
+}
+
+FText SGenesisHud::GetFeed() const
+{
+	const AGenesisPlayerController* PC = Owner.Get();
+	const UGenesisCitySubsystem* C = PC && PC->GetWorld() ? PC->GetWorld()->GetSubsystem<UGenesisCitySubsystem>() : nullptr;
+	if (!C) return FText::GetEmpty();
+	FString Lines;
+	for (const FGenesisNotification& N : C->GetRecentNotifications(8.f)) Lines += N.Text.ToString() + TEXT("\n");
+	return FText::FromString(Lines);
 }
 
 #undef LOCTEXT_NAMESPACE

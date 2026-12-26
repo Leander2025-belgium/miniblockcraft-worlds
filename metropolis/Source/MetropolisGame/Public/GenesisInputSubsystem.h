@@ -27,6 +27,7 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> EnterExit;
 	UPROPERTY() TObjectPtr<UInputAction> Menu;
 	UPROPERTY() TObjectPtr<UInputAction> QuickSave;
+	UPROPERTY() TObjectPtr<UInputAction> Phone;
 	// On foot
 	UPROPERTY() TObjectPtr<UInputAction> Move;
 	UPROPERTY() TObjectPtr<UInputAction> Jump;
@@ -39,6 +40,10 @@ public:
 	UPROPERTY() TObjectPtr<UInputAction> Steer;
 	UPROPERTY() TObjectPtr<UInputAction> Handbrake;
 	UPROPERTY() TObjectPtr<UInputAction> Headlights;
+	UPROPERTY() TObjectPtr<UInputAction> HighBeam;
+	UPROPERTY() TObjectPtr<UInputAction> IndicatorLeft;
+	UPROPERTY() TObjectPtr<UInputAction> IndicatorRight;
+	UPROPERTY() TObjectPtr<UInputAction> Hazards;
 
 	UPROPERTY() TObjectPtr<UInputMappingContext> CommonContext;
 	UPROPERTY() TObjectPtr<UInputMappingContext> OnFootContext;

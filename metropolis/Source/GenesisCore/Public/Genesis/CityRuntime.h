@@ -59,8 +59,11 @@ public:
 	// Every consistency check of the parts: district, roads, address book, timetable, station.
 	std::string Validate() const;
 
-	// Advances traffic, missions, police and the phone by GameDt seconds of game time.
-	RuntimeEvents Tick(double GameDt, const PlayerFrame& Player, Wallet& W, double GameTimeS, const TrafficConditions& C = {});
+	// Advances traffic, police and missions by Dt seconds of simulated physical time (cars and
+	// people move at real speeds; mission timers are in these seconds). GameTimeS is the clock
+	// for timestamps; ClockScale (game seconds per real second) only drives the phone battery.
+	RuntimeEvents Tick(double Dt, const PlayerFrame& Player, Wallet& W, double GameTimeS, const TrafficConditions& C = {},
+		double ClockScale = 1.0);
 
 	// Fresh taxi fares and deliveries near a point (replaces offers that were not accepted).
 	void RefreshJobOffers(const Vec2& Near);

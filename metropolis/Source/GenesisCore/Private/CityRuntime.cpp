@@ -141,17 +141,17 @@ void CityRuntime::ReportOffences(const PlayerFrame& P, double GameTimeS, Runtime
 	if (P.bCollidedWithPedestrian) Report(Offence::HitPedestrian, 0.0);
 }
 
-RuntimeEvents CityRuntime::Tick(double GameDt, const PlayerFrame& Player, Wallet& W, double GameTimeS, const TrafficConditions& C)
+RuntimeEvents CityRuntime::Tick(double Dt, const PlayerFrame& Player, Wallet& W, double GameTimeS, const TrafficConditions& C, double ClockScale)
 {
 	RuntimeEvents Out;
-	SpeedingCooldown = (std::max)(0.0, SpeedingCooldown - GameDt);
+	SpeedingCooldown = (std::max)(0.0, SpeedingCooldown - Dt);
 	// Traffic yields to the player's car or body.
 	Sim->SetPlayerObstacle(true, Player.Position, Player.Velocity);
-	Sim->Tick(GameDt, C);
+	Sim->Tick(Dt, C);
 
 	ReportOffences(Player, GameTimeS, Out);
 	const int32_t StarsBefore = WantedLevel.Stars();
-	Out.Pursuit = Cops->Tick(GameDt, WantedLevel, Player.Position, std::hypot(Player.Velocity.X, Player.Velocity.Y), W, GameTimeS);
+	Out.Pursuit = Cops->Tick(Dt, WantedLevel, Player.Position, std::hypot(Player.Velocity.X, Player.Velocity.Y), W, GameTimeS);
 	if (Out.Pursuit.bBusted)
 		Out.Notifications.push_back("Gearresteerd. Boete " + FormatVc(Out.Pursuit.Fine) + "; je wordt vrijgelaten bij het politiebureau.");
 	else if (Out.Pursuit.bEscaped)
@@ -168,7 +168,7 @@ RuntimeEvents CityRuntime::Tick(double GameDt, const PlayerFrame& Player, Wallet
 	S.VehicleCondition = Player.VehicleCondition;
 	S.WantedStars = WantedLevel.Stars();
 	S.bArrested = Out.Pursuit.bBusted;
-	Out.Missions = Jobs.Tick(GameDt, S, W, GameTimeS);
+	Out.Missions = Jobs.Tick(Dt, S, W, GameTimeS);
 	for (const MissionEvent& E : Out.Missions)
 	{
 		Out.Notifications.push_back(E.Text);
@@ -187,7 +187,7 @@ RuntimeEvents CityRuntime::Tick(double GameDt, const PlayerFrame& Player, Wallet
 			std::hypot(R.Polyline.back().X - Goal.X, R.Polyline.back().Y - Goal.Y) > 30.0;
 		if (bStale) MapData.SetWaypoint(Player.Position, Goal);
 	}
-	Handset.Tick(GameDt, Player.bPhoneScreenOn);
+	Handset.Tick(Dt * ClockScale, Player.bPhoneScreenOn);
 	return Out;
 }
 } // namespace genesis

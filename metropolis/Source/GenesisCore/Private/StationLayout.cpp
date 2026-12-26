@@ -815,4 +815,142 @@ std::string StationLayout::Validate(const Station& S) const
 		}
 	return {};
 }
+namespace
+{
+double ModeDecel(TransitMode M)
+{
+	switch (M)
+	{
+	case TransitMode::Rail: return 0.7;
+	case TransitMode::Metro: return 1.0;
+	case TransitMode::Tram: return 1.1;
+	case TransitMode::Bus: return 1.3;
+	}
+	return 1.0;
+}
+} // namespace
+
+std::vector<PlatformVehicle> VehiclesAtStation(const Timetable& T, const StationLayout& L, const std::string& StationId, double TimeS)
+{
+	std::vector<PlatformVehicle> Out;
+	const int32_t Si = T.FindStation(StationId);
+	if (Si < 0) return Out;
+	const double Day = 86400.0;
+	const double Now = std::fmod(std::fmod(TimeS, Day) + Day, Day);
+	const std::vector<Trip>& Trips = T.GetTrips();
+	for (size_t Ti = 0; Ti < Trips.size(); ++Ti)
+	{
+		const Trip& Tr = Trips[Ti];
+		for (size_t E = 0; E < Tr.Events.size(); ++E)
+		{
+			const StopEvent& Ev = Tr.Events[E];
+			if (Ev.StationIndex != Si || Ev.PlatformNumber <= 0) continue;
+			const TransitLine& Line = T.GetLines()[size_t(Tr.LineIndex)];
+			const StationTrack* Track = L.FindTrack(Line.Mode, Ev.PlatformNumber);
+			if (!Track) continue;
+			const double A = ModeDecel(Line.Mode);
+			// Distance available before the stop and beyond it along the track.
+			const double Before = Track->Heading > 0 ? Track->StopX - Track->MinX : Track->MaxX - Track->StopX;
+			const double After = Track->Heading > 0 ? Track->MaxX - Track->StopX : Track->StopX - Track->MinX;
+			const double Window = std::sqrt(2.0 * (std::max)(Before, After + Track->VehicleLengthM) / A) + 1.0;
+			for (double Shift : {0.0, Day, -Day}) // events after midnight belong to the previous service day
+			{
+				const double Arr = Ev.ArrivalS + Shift, Dep = Ev.DepartureS + Shift;
+				if (Now < Arr - Window || Now > Dep + Window) continue;
+				double Along = 0.0, V = 0.0; // metres past the stop point (negative: approaching)
+				const bool bFirst = E == 0, bLast = E + 1 == Tr.Events.size();
+				if (Now < Arr)
+				{
+					if (bFirst) continue; // starts here: the vehicle is placed at arrival time
+					const double R = Arr - Now;
+					Along = -0.5 * A * R * R;
+					V = A * R;
+					if (-Along > Before) continue;
+				}
+				else if (Now > Dep)
+				{
+					if (bLast) continue; // terminates here: leaves for the depot out of sight
+					const double R = Now - Dep;
+					Along = 0.5 * A * R * R;
+					V = A * R;
+					if (Along - Track->VehicleLengthM > After) continue;
+				}
+				PlatformVehicle P;
+				P.Mode = Line.Mode;
+				P.Number = Ev.PlatformNumber;
+				P.TripIndex = int32_t(Ti);
+				P.FrontX = Track->StopX + Track->Heading * Along;
+				P.SpeedMs = V;
+				P.bDoorsOpen = Now >= Arr + 3.0 && Now <= Dep - 5.0;
+				P.DepartureS = Dep;
+				P.LineId = Line.Id;
+				P.Destination = T.GetStations()[size_t(Tr.Events.back().StationIndex)].Name;
+				Out.push_back(P);
+				break;
+			}
+		}
+	}
+	return Out;
+}
+
+std::vector<int32_t> StopsAhead(const Timetable& T, int32_t TripIndex, const std::string& StationId)
+{
+	std::vector<int32_t> Out;
+	const int32_t Si = T.FindStation(StationId);
+	if (TripIndex < 0 || TripIndex >= int32_t(T.GetTrips().size())) return Out;
+	const Trip& Tr = T.GetTrips()[size_t(TripIndex)];
+	bool bPassed = false;
+	for (size_t E = 0; E < Tr.Events.size(); ++E)
+	{
+		if (bPassed) Out.push_back(int32_t(E));
+		if (Tr.Events[E].StationIndex == Si) bPassed = true;
+	}
+	return Out;
+}
+
+RoundTrip PlanRoundTrip(const Timetable& T, const std::string& StationId, int32_t TripIndex, int32_t DestEvent)
+{
+	RoundTrip R;
+	const int32_t Si = T.FindStation(StationId);
+	if (Si < 0 || TripIndex < 0 || TripIndex >= int32_t(T.GetTrips().size())) return R;
+	const Trip& Out = T.GetTrips()[size_t(TripIndex)];
+	if (DestEvent <= 0 || DestEvent >= int32_t(Out.Events.size())) return R;
+	const StopEvent& Dest = Out.Events[size_t(DestEvent)];
+	R.Destination = T.GetStations()[size_t(Dest.StationIndex)].Name;
+	R.ArriveDestS = Dest.ArrivalS;
+	R.Mode = T.GetLines()[size_t(Out.LineIndex)].Mode;
+	// Earliest trip of the same line that leaves the destination after we arrived (with 2 min to
+	// change platforms) and calls here later; the next service day counts too.
+	double Best = 1e18;
+	for (const Trip& Back : T.GetTrips())
+	{
+		if (Back.LineIndex != Out.LineIndex) continue;
+		for (size_t A = 0; A < Back.Events.size(); ++A)
+		{
+			if (Back.Events[A].StationIndex != Dest.StationIndex) continue;
+			for (size_t B = A + 1; B < Back.Events.size(); ++B)
+			{
+				if (Back.Events[B].StationIndex != Si) continue;
+				for (double Shift : {0.0, 86400.0})
+				{
+					const double Leave = Back.Events[A].DepartureS + Shift;
+					if (Leave < R.ArriveDestS + 120.0) continue;
+					const double Arrive = Back.Events[B].ArrivalS + Shift;
+					if (Arrive < Best)
+					{
+						Best = Arrive;
+						R.BackPlatform = Back.Events[B].PlatformNumber;
+						R.BackLineId = T.GetLines()[size_t(Back.LineIndex)].Id;
+					}
+				}
+			}
+		}
+	}
+	if (Best < 1e17)
+	{
+		R.bFound = true;
+		R.BackAtStationS = Best;
+	}
+	return R;
+}
 } // namespace genesis

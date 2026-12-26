@@ -1,5 +1,8 @@
 #include "GenesisPlayerController.h"
 
+#include "GenesisCitySubsystem.h"
+#include "GenesisPhoneUI.h"
+
 #include "GenesisGameSubsystem.h"
 #include "GenesisInputSubsystem.h"
 #include "GenesisSettings.h"
@@ -30,7 +33,9 @@ void AGenesisPlayerController::EndPlay(const EEndPlayReason::Type Reason)
 	{
 		if (HudWidget) Viewport->RemoveViewportWidgetContent(HudWidget.ToSharedRef());
 		if (MenuWidget) Viewport->RemoveViewportWidgetContent(MenuWidget.ToSharedRef());
+		if (PhoneWidget) Viewport->RemoveViewportWidgetContent(PhoneWidget.ToSharedRef());
 	}
+	PhoneWidget.Reset();
 	HudWidget.Reset();
 	MenuWidget.Reset();
 	Super::EndPlay(Reason);
@@ -44,6 +49,34 @@ void AGenesisPlayerController::SetupInputComponent()
 	if (!Input || !Actions) return;
 	Input->BindAction(Actions->Menu, ETriggerEvent::Started, this, &AGenesisPlayerController::ToggleMenu);
 	Input->BindAction(Actions->QuickSave, ETriggerEvent::Started, this, &AGenesisPlayerController::QuickSave);
+	Input->BindAction(Actions->Phone, ETriggerEvent::Started, this, &AGenesisPlayerController::TogglePhone);
+}
+
+void AGenesisPlayerController::ShowPhone(bool bShow)
+{
+	UGameViewportClient* Viewport = GetWorld()->GetGameViewport();
+	if (!Viewport || bShow == bPhoneOpen || bMenuOpen) return;
+	bPhoneOpen = bShow;
+	if (UGenesisCitySubsystem* City = GetWorld()->GetSubsystem<UGenesisCitySubsystem>()) City->SetPhoneScreenOn(bShow);
+	if (bShow)
+	{
+		// The world keeps running while you use the phone (as in real life).
+		PhoneWidget = SNew(SGenesisPhone).Owner(this);
+		Viewport->AddViewportWidgetContent(PhoneWidget.ToSharedRef(), 50);
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(PhoneWidget);
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		Mode.SetHideCursorDuringCapture(false);
+		SetInputMode(Mode);
+		SetShowMouseCursor(true);
+	}
+	else
+	{
+		if (PhoneWidget) Viewport->RemoveViewportWidgetContent(PhoneWidget.ToSharedRef());
+		PhoneWidget.Reset();
+		SetInputMode(FInputModeGameOnly());
+		SetShowMouseCursor(false);
+	}
 }
 
 void AGenesisPlayerController::OnPossess(APawn* InPawn)

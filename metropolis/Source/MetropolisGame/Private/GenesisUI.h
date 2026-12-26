@@ -37,6 +37,10 @@ private:
 	FText GetVehicle() const;
 	FText GetPrompt() const;
 	FText GetStatus() const;
+	FText GetCityLine() const;     // street name, wanted stars
+	FText GetObjective() const;    // active mission objective and GPS instruction
+	FText GetFeed() const;         // fines, mission results, police
+	FText GetDashboardLine() const; // fuel, range, indicators, surface
 	EVisibility GetVehicleVisibility() const;
 	TWeakObjectPtr<AGenesisPlayerController> Owner;
 };

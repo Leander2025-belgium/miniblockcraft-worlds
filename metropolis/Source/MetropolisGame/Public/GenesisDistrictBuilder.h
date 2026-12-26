@@ -57,6 +57,18 @@ public:
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "District")
 	void ClearDistrict();
 
+	/** Replaces the box massing by unique procedural buildings (with interiors), Munkbay Centraal
+	 *  in 3D and the traffic actor. Building actors are ordinary level actors, so World Partition
+	 *  streams them by cell. STATUS: not compiled or run. */
+	UFUNCTION(CallInEditor, BlueprintCallable, Category = "District")
+	void BuildProceduralCity();
+
+	UFUNCTION(CallInEditor, BlueprintCallable, Category = "District")
+	void ClearProceduralCity();
+
+	/** Materials handed to every building (Wall, Glass, Frame, Trim, Roof, Shopfront). */
+	UPROPERTY(EditAnywhere, Category = "Style") TArray<TObjectPtr<UMaterialInterface>> FacadeMaterials;
+
 	UPROPERTY(EditAnywhere, Category = "District") int64 Seed = 2027;
 	UPROPERTY(EditAnywhere, Category = "District") double SizeEastM = 2400.0;
 	UPROPERTY(EditAnywhere, Category = "District") double SizeNorthM = 2000.0;
@@ -72,5 +84,6 @@ public:
 
 private:
 	UPROPERTY() TArray<TObjectPtr<AGenesisDistrictChunk>> Chunks;
+	UPROPERTY() TArray<TObjectPtr<AActor>> CityActors;
 	UPROPERTY() TObjectPtr<UStaticMesh> FallbackCube;
 };

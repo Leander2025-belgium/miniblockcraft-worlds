@@ -17,6 +17,7 @@ class UPointLightComponent;
 class USpotLightComponent;
 class USpringArmComponent;
 class USoundBase;
+class UGenesisVehicleSystemsComponent;
 struct FInputActionValue;
 
 UENUM(BlueprintType)
@@ -38,6 +39,7 @@ class METROPOLISGAME_API AGenesisVehiclePawn : public AWheeledVehiclePawn
 
 public:
 	AGenesisVehiclePawn(const FObjectInitializer& ObjectInitializer);
+	UGenesisVehicleSystemsComponent* GetSystems() const { return Systems; }
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -70,12 +72,15 @@ protected:
 	void OnToggleView();
 	void OnEnterExit() { ExitVehicle(); }
 	void OnHeadlights();
+	void OnHighBeam();
+	void OnIndicatorLeft();
+	void OnIndicatorRight();
+	void OnHazards();
 
 	UFUNCTION()
 	void OnVehicleHit(UPrimitiveComponent* HitComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
 	UChaosWheeledVehicleMovementComponent* GetChaos() const;
-	void ApplyGrip();
 	void ApplyLights();
 
 	UPROPERTY(VisibleAnywhere, Category = "Genesis|Camera") TObjectPtr<USpringArmComponent> ChaseArm;
@@ -86,6 +91,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "Genesis|Lights") TObjectPtr<UPointLightComponent> BrakeLightLeft;
 	UPROPERTY(VisibleAnywhere, Category = "Genesis|Lights") TObjectPtr<UPointLightComponent> BrakeLightRight;
 	UPROPERTY(VisibleAnywhere, Category = "Genesis|Audio") TObjectPtr<UAudioComponent> EngineAudio;
+	/** Gearbox, lights, indicators, damage, mirrors and dashboard from GenesisCore (spec per Blueprint). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Genesis|Vehicle") TObjectPtr<UGenesisVehicleSystemsComponent> Systems;
 
 	/** Driver eye point relative to the vehicle mesh (cm). */
 	UPROPERTY(EditAnywhere, Category = "Genesis|Vehicle") FVector DriverEyeOffset = FVector(-15.f, -38.f, 118.f);
@@ -105,8 +112,8 @@ private:
 	float LookIdle = 0.f;
 	float ThrottleInput = 0.f;
 	float BrakeInput = 0.f;
+	float SteerInput = 0.f;
+	bool bHandbrakeHeld = false;
 	float Condition = 1.f; // 1 = new, 0 = wrecked
-	float BaseMaxTorque = 0.f;
-	float LastGrip = -1.f;
 	EGenesisLightMode LightMode = EGenesisLightMode::Auto;
 };

@@ -6,6 +6,7 @@
 
 class SGenesisMainMenu;
 class SGenesisHud;
+class SGenesisPhone;
 
 UCLASS()
 class METROPOLISGAME_API AGenesisPlayerController : public APlayerController
@@ -18,6 +19,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Genesis|UI")
 	bool IsMainMenuOpen() const { return bMenuOpen; }
+
+	UFUNCTION(BlueprintCallable, Category = "Genesis|UI")
+	void ShowPhone(bool bShow);
 
 	void SetStatusMessage(const FString& Message);
 	FText GetStatusMessage() const;
@@ -35,12 +39,15 @@ protected:
 
 private:
 	void ToggleMenu() { ShowMainMenu(!bMenuOpen); }
+	void TogglePhone() { ShowPhone(!bPhoneOpen); }
 	void QuickSave();
 	void AutoSave();
 
 	TSharedPtr<SGenesisMainMenu> MenuWidget;
 	TSharedPtr<SGenesisHud> HudWidget;
+	TSharedPtr<SGenesisPhone> PhoneWidget;
 	bool bMenuOpen = false;
+	bool bPhoneOpen = false;
 	FString StatusMessage;
 	double StatusTime = -100.0;
 	FTimerHandle AutoSaveTimer;

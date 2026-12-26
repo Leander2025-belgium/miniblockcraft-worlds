@@ -39,6 +39,21 @@ public:
 	UPROPERTY(Config, EditAnywhere, Category = "World")
 	int64 WorldSeed = 2027;
 
+	/** Simulated AI cars and pedestrians. They never despawn; only nearby ones get a mesh. */
+	UPROPERTY(Config, EditAnywhere, Category = "City", meta = (ClampMin = "0", ClampMax = "5000"))
+	int32 TrafficVehicles = 400;
+
+	UPROPERTY(Config, EditAnywhere, Category = "City", meta = (ClampMin = "0", ClampMax = "10000"))
+	int32 TrafficPedestrians = 600;
+
+	/** Enterable floors per building with an interior. */
+	UPROPERTY(Config, EditAnywhere, Category = "City", meta = (ClampMin = "0", ClampMax = "6"))
+	int32 InteriorFloors = 3;
+
+	/** Name of the level that hosts the generated city (others get no city simulation). */
+	UPROPERTY(Config, EditAnywhere, Category = "City")
+	FString CityMapName = TEXT("Munkbay");
+
 	/** Peak sun illuminance in lux for the directional light (physically based exposure). */
 	UPROPERTY(Config, EditAnywhere, Category = "Lighting")
 	float SunIlluminanceLux = 110000.f;

@@ -12,7 +12,7 @@ public class MetropolisGame : ModuleRules
 		{
 			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput",
 			"ChaosVehicles", "PhysicsCore", "Niagara", "DeveloperSettings",
-			"Slate", "SlateCore", "RHI", "RenderCore",
+			"Slate", "SlateCore", "RHI", "RenderCore", "ProceduralMeshComponent",
 			"GenesisCore"
 		});
 	}

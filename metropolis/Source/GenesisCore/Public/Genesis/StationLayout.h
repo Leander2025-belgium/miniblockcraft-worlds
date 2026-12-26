@@ -163,4 +163,35 @@ private:
 	std::vector<BoardingRef> Boarding;
 	std::vector<std::vector<int32_t>> TrackLinks; // per rail track: indices into LinkList serving its platform
 };
+// ---------------------------------------------------------------------------------------------
+// Vehicles at the platforms, from the timetable: a train/metro/tram/bus brakes into its stop,
+// opens its doors between arrival and departure and accelerates away.
+struct PlatformVehicle
+{
+	TransitMode Mode = TransitMode::Rail;
+	int32_t Number = 0;      // track / bay
+	int32_t TripIndex = -1;
+	double FrontX = 0.0;     // local X of the front of the vehicle (StopX when standing)
+	double SpeedMs = 0.0;
+	bool bDoorsOpen = false;
+	double DepartureS = 0.0;
+	std::string LineId, Destination;
+};
+std::vector<PlatformVehicle> VehiclesAtStation(const Timetable& T, const StationLayout& L, const std::string& StationId, double TimeS);
+
+// A ride from this station to a later stop of the trip and back with the first return trip of
+// the same line (only Munkbay Centraal exists in 3D, so other stops are visited "off map").
+struct RoundTrip
+{
+	bool bFound = false;
+	std::string Destination;
+	double ArriveDestS = 0.0;
+	double BackAtStationS = 0.0; // arrival back here (may be after midnight: > 86400)
+	int32_t BackPlatform = 0;
+	TransitMode Mode = TransitMode::Rail;
+	std::string BackLineId;
+};
+// Stops still ahead of this trip after the station (for the destination menu): event indices.
+std::vector<int32_t> StopsAhead(const Timetable& T, int32_t TripIndex, const std::string& StationId);
+RoundTrip PlanRoundTrip(const Timetable& T, const std::string& StationId, int32_t TripIndex, int32_t DestEvent);
 } // namespace genesis

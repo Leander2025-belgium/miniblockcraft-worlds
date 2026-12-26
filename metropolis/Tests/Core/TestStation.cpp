@@ -2,6 +2,8 @@
 #include "Genesis/District.h"
 #include "Genesis/StationLayout.h"
 
+#include <map>
+
 using namespace genesis;
 
 namespace
@@ -185,4 +187,62 @@ TEST_CASE(Station_BoardsShowTheTimetable)
 			}
 	std::printf("    %d stops in Munkbay Centraal per dag, allemaal op een gebouwd perron\n", Used);
 	EXPECT_TRUE(Used > 500);
+}
+
+TEST_CASE(Station_VehiclesStopAtTheirPlatformsAndBoardingWorks)
+{
+	Timetable T;
+	BuildMunkbayNetwork(T);
+	EXPECT_TRUE(T.Build().empty());
+	const StationLayout& L = Layout();
+	// Over a morning hour every few seconds: vehicles only stand inside their track, never two on one track
+	// with doors open, and doors only open while standing still at the stop.
+	int32_t Samples = 0, Standing = 0, Moving = 0;
+	for (double Tm = 7.5 * 3600.0; Tm < 8.5 * 3600.0; Tm += 7.0)
+	{
+		const auto V = VehiclesAtStation(T, L, "MBC", Tm);
+		std::map<std::pair<int, int>, int> Open;
+		for (const PlatformVehicle& P : V)
+		{
+			const StationTrack* Tr = L.FindTrack(P.Mode, P.Number);
+			EXPECT_TRUE(Tr != nullptr);
+			if (!Tr) continue;
+			const double Rear = P.FrontX - Tr->Heading * Tr->VehicleLengthM;
+			EXPECT_TRUE((std::min)(P.FrontX, Rear) >= Tr->MinX - Tr->VehicleLengthM - 1e-6 && (std::max)(P.FrontX, Rear) <= Tr->MaxX + Tr->VehicleLengthM + 1e-6);
+			if (P.bDoorsOpen)
+			{
+				EXPECT_NEAR(P.SpeedMs, 0.0, 1e-9);
+				EXPECT_NEAR(P.FrontX, Tr->StopX, 1e-9);
+				++Open[{int(P.Mode), P.Number}];
+				++Standing;
+			}
+			if (P.SpeedMs > 0.0) ++Moving;
+			EXPECT_TRUE(!P.Destination.empty() && !P.LineId.empty());
+		}
+		for (const auto& O : Open) EXPECT_TRUE(O.second == 1);
+		++Samples;
+	}
+	std::printf("    %d momenten: %d keer deuren open aan een perron, %d keer een voertuig dat binnenrijdt of vertrekt\n", Samples, Standing, Moving);
+	EXPECT_TRUE(Standing > Samples && Moving > Samples / 2);
+
+	// Board a train standing with open doors at 07:59 and ride to its last stop and back.
+	int32_t Boarded = 0;
+	for (const PlatformVehicle& P : VehiclesAtStation(T, L, "MBC", 8.0 * 3600.0 - 60.0))
+	{
+		if (!P.bDoorsOpen || P.Mode != TransitMode::Rail) continue;
+		const auto Ahead = StopsAhead(T, P.TripIndex, "MBC");
+		if (Ahead.empty()) continue;
+		const RoundTrip R = PlanRoundTrip(T, "MBC", P.TripIndex, Ahead.back());
+		EXPECT_TRUE(R.bFound);
+		if (!R.bFound) continue;
+		EXPECT_TRUE(R.ArriveDestS > 8.0 * 3600.0 - 600.0 && R.BackAtStationS > R.ArriveDestS + 120.0);
+		EXPECT_TRUE(L.BoardingNode(R.Mode, R.BackPlatform) >= 0);
+		if (Boarded == 0)
+			std::printf("    instappen 07:59 (%s), naar %s: aankomst %s, terug in Centraal %s op %s\n", P.LineId.c_str(), R.Destination.c_str(),
+				[&] { char B[8]; std::snprintf(B, 8, "%02d:%02d", int(R.ArriveDestS / 3600) % 24, int(R.ArriveDestS / 60) % 60); return std::string(B); }().c_str(),
+				[&] { char B[8]; std::snprintf(B, 8, "%02d:%02d", int(R.BackAtStationS / 3600) % 24, int(R.BackAtStationS / 60) % 60); return std::string(B); }().c_str(),
+				L.FindTrack(R.Mode, R.BackPlatform)->Label.c_str());
+		++Boarded;
+	}
+	EXPECT_TRUE(Boarded > 0);
 }

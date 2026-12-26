@@ -1,6 +1,9 @@
 #include "GenesisDistrictBuilder.h"
 
 #include "GenesisTypes.h"
+#include "GenesisBuildingActor.h"
+#include "GenesisStationActor.h"
+#include "GenesisTrafficActor.h"
 #include "Genesis/District.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -136,4 +139,67 @@ void AGenesisDistrictBuilder::BuildDistrict()
 	for (const genesis::Lot& L : Plan.Lots) Interiors += L.bInterior ? 1 : 0;
 	LastReport = FString::Printf(TEXT("%d lots, %d blocks, %d road segments (%.1f km), %d interiors, %d chunks"), int32(Plan.Lots.size()), int32(Plan.Blocks.size()),
 		int32(Plan.Roads.size()), Plan.TotalRoadLengthM() / 1000.0, Interiors, Chunks.Num());
+}
+
+void AGenesisDistrictBuilder::ClearProceduralCity()
+{
+	for (AActor* A : CityActors)
+		if (IsValid(A)) A->Destroy();
+	CityActors.Reset();
+}
+
+void AGenesisDistrictBuilder::BuildProceduralCity()
+{
+	ClearProceduralCity();
+	ClearDistrict(); // the box massing is replaced; roads and sidewalks are rebuilt below
+	BuildDistrict();
+	const TSharedPtr<const genesis::DistrictPlan> Plan = AGenesisBuildingActor::GetPlan(Seed);
+	const FVector Origin = GetActorLocation();
+	FActorSpawnParameters P;
+	P.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Remove the building boxes from the chunks: only roads, sidewalks and beach stay instanced.
+	for (AGenesisDistrictChunk* C : Chunks)
+		for (int32 L = 0; L < int32(genesis::BuildingUse::Count) && L < C->Layers.Num(); ++L)
+			if (C->Layers[L]) C->Layers[L]->ClearInstances();
+	int32 Buildings = 0;
+	for (size_t I = 0; I < Plan->Lots.size(); ++I)
+	{
+		const genesis::Lot& L = Plan->Lots[I];
+		if (L.Use == genesis::BuildingUse::Station) continue;
+		const genesis::Vec2 C = L.Footprint.Center();
+		// Not spawned with SpawnActor's deferred construction: properties are set, then construction runs.
+		const FTransform T(FRotator::ZeroRotator, GenesisConv::DistrictToWorld(C.X, C.Y, 0.0, Origin));
+		AGenesisBuildingActor* B = GetWorld()->SpawnActorDeferred<AGenesisBuildingActor>(AGenesisBuildingActor::StaticClass(), T, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		if (!B) continue;
+		B->LotIndex = int32(I);
+		B->WorldSeed = Seed;
+		B->FacadeMaterials = FacadeMaterials;
+		B->FinishSpawning(T);
+#if WITH_EDITOR
+		B->SetFolderPath(TEXT("District/Gebouwen"));
+#endif
+		CityActors.Add(B);
+		++Buildings;
+	}
+	const genesis::Vec2 S = Plan->StationFootprint.Center();
+	const FTransform ST(FRotator::ZeroRotator, GenesisConv::DistrictToWorld(S.X, S.Y, 0.0, Origin));
+	if (AGenesisStationActor* Station = GetWorld()->SpawnActorDeferred<AGenesisStationActor>(AGenesisStationActor::StaticClass(), ST, nullptr, nullptr,
+			ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+	{
+		Station->WorldSeed = Seed;
+		Station->FinishSpawning(ST);
+#if WITH_EDITOR
+		Station->SetFolderPath(TEXT("District/Munkbay Centraal"));
+#endif
+		CityActors.Add(Station);
+	}
+	if (AGenesisTrafficActor* Traffic = GetWorld()->SpawnActor<AGenesisTrafficActor>(Origin, FRotator::ZeroRotator, P))
+	{
+#if WITH_EDITOR
+		Traffic->SetFolderPath(TEXT("District/Verkeer"));
+#endif
+		CityActors.Add(Traffic);
+	}
+	LastReport += FString::Printf(TEXT(" | %d procedurele gebouwen, station en verkeer geplaatst"), Buildings);
 }

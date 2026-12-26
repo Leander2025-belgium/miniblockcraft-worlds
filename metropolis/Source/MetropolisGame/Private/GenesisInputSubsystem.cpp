@@ -43,6 +43,11 @@ void UGenesisInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Steer = MakeAction(this, TEXT("IA_Steer"), EInputActionValueType::Axis1D);
 	Handbrake = MakeAction(this, TEXT("IA_Handbrake"), EInputActionValueType::Boolean);
 	Headlights = MakeAction(this, TEXT("IA_Headlights"), EInputActionValueType::Boolean);
+	HighBeam = MakeAction(this, TEXT("IA_HighBeam"), EInputActionValueType::Boolean);
+	IndicatorLeft = MakeAction(this, TEXT("IA_IndicatorLeft"), EInputActionValueType::Boolean);
+	IndicatorRight = MakeAction(this, TEXT("IA_IndicatorRight"), EInputActionValueType::Boolean);
+	Hazards = MakeAction(this, TEXT("IA_Hazards"), EInputActionValueType::Boolean);
+	Phone = MakeAction(this, TEXT("IA_Phone"), EInputActionValueType::Boolean);
 
 	// Menu and save must keep working while the game is paused by the menu.
 	Menu->bTriggerWhenPaused = true;
@@ -64,6 +69,8 @@ void UGenesisInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		CommonContext->MapKey(Menu, EKeys::Escape);
 		CommonContext->MapKey(Menu, EKeys::Gamepad_Special_Right);
 		CommonContext->MapKey(QuickSave, EKeys::F5);
+		CommonContext->MapKey(Phone, EKeys::Tab);
+		CommonContext->MapKey(Phone, EKeys::Gamepad_DPad_Up);
 	}
 
 	OnFootContext = NewObject<UInputMappingContext>(this, TEXT("IMC_OnFoot"));
@@ -95,6 +102,13 @@ void UGenesisInputSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	DrivingContext->MapKey(Handbrake, EKeys::SpaceBar);
 	DrivingContext->MapKey(Handbrake, EKeys::Gamepad_FaceButton_Right);
 	DrivingContext->MapKey(Headlights, EKeys::L);
+	DrivingContext->MapKey(HighBeam, EKeys::H);
+	DrivingContext->MapKey(IndicatorLeft, EKeys::Q);
+	DrivingContext->MapKey(IndicatorLeft, EKeys::Gamepad_DPad_Left);
+	DrivingContext->MapKey(IndicatorRight, EKeys::E);
+	DrivingContext->MapKey(IndicatorRight, EKeys::Gamepad_DPad_Right);
+	DrivingContext->MapKey(Hazards, EKeys::X);
+	DrivingContext->MapKey(Hazards, EKeys::Gamepad_DPad_Down);
 }
 
 void UGenesisInputSubsystem::ActivateContexts(APlayerController* PC, bool bDriving) const
