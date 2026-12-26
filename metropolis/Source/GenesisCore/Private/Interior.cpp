@@ -1410,4 +1410,45 @@ std::string ValidateInterior(const InteriorPlan& P)
 	}
 	return "";
 }
+EnterableBuilding BuildEnterableBuilding(const Lot& L, int32_t LotIndex, uint64_t WorldSeed, int32_t HollowFloors)
+{
+	EnterableBuilding B;
+	B.Design = DesignBuilding(L, LotIndex, WorldSeed);
+	B.Options.HollowFloors = HollowFloors;
+	B.Mesh = BuildBuildingMesh(B.Design, B.Options);
+	if (B.Mesh.HollowTopZ <= 0.0 || B.Mesh.Doors.empty())
+	{
+		B.Error = "geen hol casco (gebouwvorm laat geen interieur toe)";
+		B.Options.HollowFloors = 0;
+		B.Mesh = BuildBuildingMesh(B.Design, B.Options);
+		return B;
+	}
+	const double T = B.Options.WallThicknessM;
+	const Rect& F = B.Design.Sections[0].Footprint;
+	InteriorSpec S;
+	S.Inner = Rect{F.MinX + T, F.MinY + T, F.MaxX - T, F.MaxY - T};
+	S.Use = L.Use;
+	const std::vector<double> Z = FloorLevelsZ(B.Design);
+	for (int32_t I = 0; I <= HollowFloors && I < int32_t(Z.size()); ++I) S.LevelZ.push_back(Z[size_t(I)]);
+	S.LevelZ.back() = B.Mesh.HollowTopZ;
+	const DoorOpening& D = B.Mesh.Doors[0];
+	S.Entrance = {D.Center.X - D.Outward.X * T, D.Center.Y - D.Outward.Y * T};
+	S.BasementLevels = (std::min)(L.BasementLevels, 2);
+	S.Seed = B.Design.Seed;
+	B.Error = GenerateInterior(S, B.Plan);
+	if (!B.Error.empty())
+	{
+		// No interior fits: close the shell again so nobody walks into an empty box.
+		B.Options.HollowFloors = 0;
+		B.Mesh = BuildBuildingMesh(B.Design, B.Options);
+		return B;
+	}
+	if (S.BasementLevels > 0)
+	{
+		B.Options.bFloorCutout = true;
+		B.Options.FloorCutout = B.Plan.FloorOpening;
+		B.Mesh = BuildBuildingMesh(B.Design, B.Options);
+	}
+	return B;
+}
 } // namespace genesis

@@ -123,4 +123,17 @@ std::string GenerateInterior(const InteriorSpec& Spec, InteriorPlan& Out);
 // doors, furniture fronts, the stairs and the lift are reachable from the entrance / landing,
 // that furniture stays inside its room without overlaps, and that stairs are climbable.
 std::string ValidateInterior(const InteriorPlan& P);
+
+// The whole pipeline for one enterable building, exactly as the Unreal layer runs it:
+// design -> hollow shell (HollowFloors floors) -> interior aligned to the shell's floor lines and
+// entrance -> shell rebuilt with the stair/lift opening when there is an underground garage.
+struct EnterableBuilding
+{
+	BuildingDesign Design;
+	BuildingMesh Mesh;
+	MeshOptions Options;
+	InteriorPlan Plan;
+	std::string Error; // "" = enterable and furnished; otherwise why not (the shell stays closed)
+};
+EnterableBuilding BuildEnterableBuilding(const Lot& L, int32_t LotIndex, uint64_t WorldSeed, int32_t HollowFloors);
 } // namespace genesis

@@ -7,50 +7,11 @@ using namespace genesis;
 
 namespace
 {
-struct Built
-{
-	BuildingDesign Design;
-	BuildingMesh Mesh;
-	InteriorPlan Plan;
-	std::string Error;
-};
-
-// Same pipeline the Unreal layer runs: design -> hollow shell -> interior aligned to the shell.
+// The pipeline lives in GenesisCore (BuildEnterableBuilding) so the Unreal layer runs the same code.
+using Built = EnterableBuilding;
 Built BuildEnterable(const Lot& L, int32_t Index, uint64_t Seed, int32_t Floors)
 {
-	Built B;
-	B.Design = DesignBuilding(L, Index, Seed);
-	MeshOptions O;
-	O.HollowFloors = Floors;
-	B.Mesh = BuildBuildingMesh(B.Design, O);
-	if (B.Mesh.HollowTopZ <= 0.0 || B.Mesh.Doors.empty())
-	{
-		B.Error = "no shell";
-		return B;
-	}
-	InteriorSpec S;
-	S.Inner = Rect{B.Design.Sections[0].Footprint.MinX + O.WallThicknessM, B.Design.Sections[0].Footprint.MinY + O.WallThicknessM,
-		B.Design.Sections[0].Footprint.MaxX - O.WallThicknessM, B.Design.Sections[0].Footprint.MaxY - O.WallThicknessM};
-	S.Use = L.Use;
-	const std::vector<double> Z = FloorLevelsZ(B.Design);
-	for (int32_t I = 0; I <= Floors && I < int32_t(Z.size()); ++I) S.LevelZ.push_back(Z[size_t(I)]);
-	S.LevelZ.back() = B.Mesh.HollowTopZ;
-	const DoorOpening& D = B.Mesh.Doors[0];
-	S.Entrance = {D.Center.X - D.Outward.X * O.WallThicknessM, D.Center.Y - D.Outward.Y * O.WallThicknessM};
-	S.BasementLevels = (std::min)(L.BasementLevels, 2);
-	S.Seed = B.Design.Seed;
-	B.Error = GenerateInterior(S, B.Plan);
-	if (B.Error.empty())
-	{
-		// Rebuild the shell with the stair/lift opening when there is a basement.
-		if (S.BasementLevels > 0)
-		{
-			O.bFloorCutout = true;
-			O.FloorCutout = B.Plan.FloorOpening;
-			B.Mesh = BuildBuildingMesh(B.Design, O);
-		}
-	}
-	return B;
+	return BuildEnterableBuilding(L, Index, Seed, Floors);
 }
 } // namespace
 
@@ -67,6 +28,7 @@ TEST_CASE(Interior_EnterableBuildingsAreFullyWalkable)
 		const Built B = BuildEnterable(L, int32_t(I), P.Spec.Seed, (std::min)(L.Floors, 3));
 		if (!B.Error.empty())
 		{
+			EXPECT_TRUE(B.Mesh.HollowTopZ == 0.0 && B.Mesh.Doors.empty()); // closed again: no empty walk-in boxes
 			++Reasons[B.Error];
 			continue;
 		}
