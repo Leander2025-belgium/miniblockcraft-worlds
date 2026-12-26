@@ -28,7 +28,7 @@ if (Get-Command cmake -ErrorAction SilentlyContinue) {
     Ok 'GenesisCore-tests geslaagd'
 } else { Warn 'cmake ontbreekt: kerntests overgeslagen.' }
 
-$Python = @('python', 'python3', 'py') | Where-Object { Get-Command $_ -ErrorAction SilentlyContinue } | Select-Object -First 1
+$Python = Find-Python
 if ($Python) {
     $out = & $Python (Join-Path $ProjectDir 'Tools/validate_unreal_source.py') 2>&1
     if ($LASTEXITCODE -ne 0) { Err 'Broncodecontrole vond problemen:'; $out | ForEach-Object { Say "  $_" }; exit 1 }

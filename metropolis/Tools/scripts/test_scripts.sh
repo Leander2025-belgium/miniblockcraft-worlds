@@ -70,8 +70,10 @@ rc() { cat "$1.rc"; }
 
 echo "== macOS-scripts (bash)"
 make_project
-run "$WORK/m0" ./SETUP-MAC.sh --skip-assets
-check "SETUP-MAC weigert buiten macOS met uitleg" '[[ $(rc $WORK/m0) == 2 ]] && grep -q "Dit script is voor macOS" $WORK/m0'
+if [[ "$(uname -s)" != "Darwin" ]]; then
+	run "$WORK/m0" ./SETUP-MAC.sh --skip-assets
+	check "SETUP-MAC weigert buiten macOS met uitleg" '[[ $(rc $WORK/m0) == 2 ]] && grep -q "Dit script is voor macOS" $WORK/m0'
+fi
 run "$WORK/m1" env GENESIS_ALLOW_NON_MAC=1 ./SETUP-MAC.sh --skip-assets
 check "zonder engine: FOUT Unreal Engine + installatiehint" 'grep -q "FAIL  Unreal Engine" $WORK/m1 && grep -q "Epic Games Launcher" $WORK/m1'
 check "zonder engine: editorstappen overgeslagen, exitcode 1" 'grep -q "SKIP  Editor bouwen" $WORK/m1 && [[ $(rc $WORK/m1) == 1 ]]'

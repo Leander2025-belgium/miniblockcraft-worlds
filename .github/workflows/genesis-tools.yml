@@ -72,6 +72,8 @@ jobs:
           if ($out -notmatch 'FAIL\s+Unreal Engine') { throw 'expected the missing engine to be reported' }
           if ($out -match 'Exception|ParserError|is not recognized') { throw 'PowerShell error in the output' }
           if ($code -ne 1) { throw "expected exit code 1, got $code" }
+          if ($out -match 'FAIL\s+Python') { throw 'Python is installed on the runner but was not detected' }
+          exit 0
       - name: START-GAME-WINDOWS.bat without a build explains what to do
         shell: cmd
         run: |

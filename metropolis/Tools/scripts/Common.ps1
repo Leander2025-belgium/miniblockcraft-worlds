@@ -90,3 +90,15 @@ function Find-VisualStudio {
     $ver = & $vswhere -latest -products * -property catalog_productDisplayVersion
     return [pscustomobject]@{ Path = $path; Version = $ver }
 }
+
+# Python 3.9+ as python, python3 or the py launcher. The Microsoft Store alias "python" exists as a command but
+# does not run Python, so each candidate is actually started. No double quotes in the argument: Windows
+# PowerShell 5.1 strips them when calling native programs.
+function Find-Python {
+    foreach ($cand in @('python', 'python3', 'py')) {
+        if (-not (Get-Command $cand -ErrorAction SilentlyContinue)) { continue }
+        $v = & $cand -c 'import sys; print(sys.version_info[0] * 100 + sys.version_info[1])' 2>$null
+        if ($LASTEXITCODE -eq 0 -and "$v" -match '^\d+$' -and [int]"$v" -ge 309) { return $cand }
+    }
+    return $null
+}

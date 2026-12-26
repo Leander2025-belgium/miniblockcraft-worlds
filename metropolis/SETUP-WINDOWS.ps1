@@ -68,13 +68,7 @@ if ((Get-Command git -ErrorAction SilentlyContinue) -and (git lfs version 2>$nul
 } else { Err 'Git LFS ontbreekt: Unreal-assets (.uasset/.umap) staan in LFS.'; Hint 'winget install GitHub.GitLFS ; git lfs install'; Add-Result FAIL 'Git LFS' 'ontbreekt' }
 
 # --- 4. Python (python.exe or the py launcher)
-$Python = $null
-foreach ($cand in @('python', 'python3', 'py')) {
-    if (Get-Command $cand -ErrorAction SilentlyContinue) {
-        $v = & $cand -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>$null
-        if ($LASTEXITCODE -eq 0 -and $v -and [version]$v -ge [version]'3.9') { $Python = $cand; break }
-    }
-}
+$Python = Find-Python
 if ($Python) { Ok "Python $(& $Python --version 2>&1)"; Add-Result OK 'Python' }
 else { Err 'Python 3.9 of nieuwer ontbreekt.'; Hint 'winget install Python.Python.3.12  (Store-alias "python" werkt niet)'; Add-Result FAIL 'Python' 'ontbreekt' }
 
